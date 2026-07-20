@@ -16,6 +16,11 @@ function found = teFindFile(path_in, search, varargin)
     
     % search for files
     d = dir(sprintf('%s%s%s', path_in, filesep, search));
+    % Finder writes AppleDouble metadata sidecars ("._<name>") when data
+    % are copied from macOS to non-Apple filesystems. They are not source
+    % files and must not turn a single match into an apparent duplicate.
+    d = d(~[d.isdir]);
+    d = d(~startsWith({d.name}, '._'));
     
     % make full paths
     found = cellfun(@(filename) fullfile(path_in, filename), {d.name},...
