@@ -3169,13 +3169,23 @@ classdef tePresenter < handle
             end
         end
         
-        function PlayStim(obj, stim)
+        function PlayStim(obj, stim, restart)
+            % PlayStim(stim) retriggers GStreamer sounds from the beginning.
+            % Movies retain their CurrentTime, preserving pause/resume.
+            % PlayStim(stim, false) explicitly resumes from CurrentTime;
+            % PlayStim(stim, true) explicitly restarts a sound or movie.
+            % PsychPortAudio SHORTSOUND playback is unchanged.
             % todo - allow multiple stim
             if ischar(stim)
                 stim = obj.Stim(stim);
             end
             if ~isa(stim, 'teStim')
                 error('stim argument must be a stimulus name or teStim instance.')
+            end
+            if nargin < 3
+                restart = stim.isSound;
+            elseif ~islogical(restart) || ~isscalar(restart)
+                error('tePresenter:InvalidRestart', 'restart must be a logical scalar.')
             end
             if ~stim.Loaded
                 error('Stim not loaded.')
@@ -3195,6 +3205,12 @@ classdef tePresenter < handle
             else
                 vol = stim.Volume;
             end            
+            % A trigger must not reuse the playback position cached by
+            % RefreshDisplay, even if the sound reached EOF without StopStim
+            % or was closed/reopened. Keep the cache and backend in sync.
+            if restart && (stim.isSound || stim.isMovie)
+                stim.CurrentTime = 0;
+            end
             % start playing, according to stim type
             switch stim.Type
                 case 'IMAGE'
