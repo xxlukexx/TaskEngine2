@@ -1,19 +1,20 @@
 function tab = teLogExtract(logArray, varargin)
     % teLogExtract
     %
-    % Converts a cell array of structs (teListItem objects) into a table
-    % with columns corresponding to the unique fieldnames across all structs.
-    % Missing fields are represented as empty cells/logicals. An additional
-    % column for the original log index is appended. If variable names are
-    % provided in 'varargin', only those columns are kept in the resulting table.
+    % Converts a legacy cell-array log into a table with columns for the
+    % unique fields across all rows.  It can also return the canonical table
+    % held by teLog or teLogIndex without extracting the same log again.
+    % Missing fields are represented as empty cells/logicals.  Legacy
+    % extraction appends the original log index as 'logIdx'.  If variable
+    % names are supplied, only those columns are returned.
     %
     % Usage:
     %   tab = teLogExtract(logArray)
     %   tab = teLogExtract(logArray, varNamesToKeep, ...)
+    %   tab = teLogExtract(logCache, varNamesToKeep, ...)
     %
     % Inputs:
-    %   logArray : Cell array of teListItem structs. Each struct can have
-    %              different fieldnames.
+    %   logArray : Cell array of teListItem structs, teLog, or teLogIndex.
     %   varargin : (Optional) A list of fieldnames to keep in the final table.
     %
     % Output:
@@ -22,7 +23,31 @@ function tab = teLogExtract(logArray, varargin)
     %
     % See also: teLogGetVariableNames
 
-    % Verify input type
+    % A teLogIndex already owns the canonical extracted table.  This is an
+    % additive fast path: legacy cell-array extraction below is deliberately
+    % unchanged.  Column selection on a cache operates on that canonical
+    % table and retains MATLAB's historical intersect ordering.
+    if isa(logArray, 'teLogIndex')
+        tab = logArray.LogTable;
+        if ~isempty(varargin)
+            [~, keepIdx] = intersect(tab.Properties.VariableNames, varargin);
+            tab = tab(:, keepIdx);
+        end
+        return
+    end
+
+    % teLog is itself a lazy extraction cache.  Accepting it here avoids
+    % forcing callers to reach through to LogTable explicitly.
+    if isa(logArray, 'teLog')
+        tab = logArray.LogTable;
+        if ~isempty(varargin)
+            [~, keepIdx] = intersect(tab.Properties.VariableNames, varargin);
+            tab = tab(:, keepIdx);
+        end
+        return
+    end
+
+    % Verify legacy input type.
     if ~iscell(logArray) && ~all(cellfun(@(x) isa(x, 'teListItem'), logArray))
         error('logArray must be a cell array of teListItems.');
     end

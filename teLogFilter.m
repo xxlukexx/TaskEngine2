@@ -1,8 +1,37 @@
-function [tab, idx, la] = teLogFilter(logArray, varargin)
+function [tab, idx, la, matches] = teLogFilter(logArray, varargin)
+%TELOGFILTER Filter legacy logs, extracted tables, or a teLogIndex cache.
+%
+% Existing cell-array and table calls retain their historical behaviour.
+% The additive teLogIndex form accepts the reserved pair
+% ('IndexRange', [lower upper]) and uses a closed, binary-searched range.
+% A fourth output returns the matching index entries for that form.
 
     tab = [];
     idx = [];
     la = [];
+    matches = table;
+
+    % Cached numeric range queries are isolated from the legacy branches
+    % below so their argument interpretation and output shape do not change.
+    if isa(logArray, 'teLogIndex')
+        [tab, idx, matches] = localFilterIndex(logArray, varargin{:});
+        if nargout >= 3 && ~isempty(tab)
+            la = structArray2cellArrayOfStructs(table2struct(tab));
+            if isscalar(la), la = la{1}; end
+        end
+        return
+    end
+
+    % teLog already caches its canonical table.  This new accepted input
+    % type follows the established table branch without re-extraction.
+    if isa(logArray, 'teLog')
+        if isempty(varargin)
+            tab = logArray.LogTable;
+            idx = ones(size(tab, 1), 1);
+            return
+        end
+        logArray = logArray.LogTable;
+    end
     
     if isempty(logArray)
         tab = [];
@@ -56,7 +85,7 @@ function [tab, idx, la] = teLogFilter(logArray, varargin)
     
     if iscell(logArray)
     
-        [fnames, fnames_u, ~, ~, sig_i, sig_s, logArray] =...
+        [~, ~, ~, ~, ~, ~, logArray] =...
             teLogGetVariableNames(logArray, varargin{:});   
         
         % if logArray is empty, it is because no vars were found in the
@@ -163,4 +192,47 @@ function [tab, idx, la] = teLogFilter(logArray, varargin)
         end
     end
     
+end
+
+function [tab, idx, matches] = localFilterIndex(index, varargin)
+matches = index.Entries([], :);
+if isempty(varargin)
+    tab = index.LogTable;
+    idx = ones(height(tab), 1);
+    return
+end
+
+isRangeQuery = numel(varargin) == 2 && ischar(varargin{1}) && ...
+    strcmpi(varargin{1}, 'IndexRange');
+if ~isRangeQuery
+    [tab, idx] = teLogFilter(index.LogTable, varargin{:});
+    return
+end
+
+bounds = varargin{2};
+if ~isnumeric(bounds) || numel(bounds) ~= 2
+    error('teLogIndex:InvalidRange', ...
+        'IndexRange must be a numeric [lower upper] vector.')
+end
+[idx, matches] = index.QueryRange(bounds(1), bounds(2));
+if ~any(idx)
+    tab = [];
+    return
+end
+tab = index.LogTable(idx, :);
+
+% Match the legacy filter's removal of columns that are empty in every
+% selected row.  The cache's complete canonical table remains untouched.
+tvars = tab.Properties.VariableNames;
+empty = false(length(tvars), 1);
+for tv = 1:length(tvars)
+    contents = tab.(tvars{tv});
+    contents = contents(:);
+    if iscell(contents(1))
+        empty(tv) = all(cellfun(@isempty, contents));
+    else
+        empty(tv) = all(arrayfun(@isempty, contents));
+    end
+end
+tab(:, empty) = [];
 end
