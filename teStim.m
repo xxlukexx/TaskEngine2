@@ -35,11 +35,12 @@ classdef teStim < handle
     %   resources. For example, any PTB textures will be deleted,
     %   movies/sounds closed etc. 
     %
-    %   stim.Play starts playing a movie/sound, and stim.Stop stops 
-    %   playing. When a stimulus is stopped, it's state will revert back to
-    %   PREPARED - i.e. no resources are released and it is ready to be
-    %   resumed if the Play method is called again. Use stim.Close to
-    %   really shut it down. 
+    %   pres.PlayStim(stim) starts a movie/sound; pres.StopStim(stim) stops
+    %   playback and returns it to PREPARED without releasing resources.
+    %   GStreamer sounds restart from zero on each PlayStim call by default;
+    %   movies retain their CurrentTime. Use pres.PlayStim(stim, false) to
+    %   explicitly resume a sound/movie from CurrentTime, and
+    %   pres.CloseStim(stim) to release its playback resources.
     
     properties 
         Loop                = false
