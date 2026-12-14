@@ -6,6 +6,16 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Development handover and evidence
+
+- Made the [v1 handover](docs/index.md) the starting point for agents and
+  maintainers. Consolidated native build notes, timing decisions, preview
+  tests and the task compatibility review on `dev-v1`.
+- Linked the [evidence register](docs/evidence/README.md) to portable benchmark
+  summaries. Checked 211 source hashes and recalculated the clock comparison
+  over 3,436 follow-up intervals. These are historical measurements.
+- Documentation and summaries only. No runtime or study data format change.
+
 ### 2026-12-14 — Presenter shutdown
 
 - Fixed `tePresenter.Shutdown` failing on ordinary struct log entries. MATLAB

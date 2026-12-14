@@ -1,0 +1,212 @@
+folder,source,sha256,refresh,image,video,rate,windowPtr,patch,events,audio,tracker,varsAssignments
+antisaccade,antisaccade/antisaccade_trial.m,e2d12c202ec5d29a02d984b6cade823f07e91f6d69991df0c62ab104a6bdf08d,5,0,0,2,0,0,17,0,4,AntiSaccadeMade BlankDuration DistractorDuration DistractorSRT DistractorSkipped FixationSkipped GazeOnDistractor GazeOnTarget ProSacMade RewardDuration RewardStimulus TargetDuration TargetSRT TargetSkipped duration
+antisaccade,antisaccade/antisaccade_ver.m,f9022f4eea1e76655332d4c011ab0adbbb1b8740395d3edd1ee0c736f5764204,0,0,0,0,0,0,0,0,0,
+aud_ss,aud_ss/aud_ss_analyse.m,0ee8ffd9b1c5034922e3b261619c2d34b6c127c1e75d479197186ffe09c2142a,0,0,0,0,0,0,0,0,0,
+aud_ss,aud_ss/aud_ss_defineEvents.m,87e566d08a00686fa4f211728879a879a273432c9b6f1625622cdb7d06afabd7,0,0,0,0,0,0,0,0,0,
+aud_ss,aud_ss/aud_ss_orderTrials.m,b29340d2e82db4e381ea77d81801624a935fe78b66ad638a02db4aaab8d3232f,0,0,0,0,0,0,0,0,0,
+aud_ss,aud_ss/aud_ss_trial.m,377d9dd0b435236eb859fa0edb22dbcff466662ac4d88712276013f0d15c696c,2,0,0,0,0,0,1,4,0,stimulus_type
+aud_ss,aud_ss/aud_ss_ver.m,2048c6ae8e13358894dc058031e8549cf4c8b455d2a5d612bfc82f45e0556e84,0,0,0,0,0,0,0,0,0,
+audgate,audgate/audgate2_trial.m,7eae55bb0cdd60dc6d22ac0800229646d5a9e55229d88977cc6b3f65b5fe7275,5,0,0,2,0,0,1,8,0,numsamples
+audgate,audgate/audgate_defineEvents.m,3e934601b782dcac5d5f7bec02364d4df04cab73ca35a2e8f4eddc82375fa233,0,0,0,0,0,0,0,0,0,
+audgate,audgate/audgate_listVideoChoices.m,81b7649f64fb84cf9b56dfa8c3af09a0c989f9ef14954a5552d0da656d49d8cd,0,0,0,0,0,0,0,0,0,
+audgate,audgate/audgate_trial.m,4e40f86a2d226a179c1451cdf610a7865caf29a34f2641b5556c9e01b624c3af,3,0,0,0,0,0,1,5,0,
+audgate,audgate/audgate_ver.m,e4ab99b0332dfb4e234d9cbaf7785942f308eec82dfbbdae62491da2160a9722,0,0,0,0,0,0,0,0,0,
+between,between/between_defineEvents.m,978ef842d6eacb7927d6e06172871011a95cf966e3e21face00c02e1968da546,0,0,0,0,0,0,0,0,0,
+between,between/between_trial.m,ce6e899d46cc66f13281ba16470c4a596d838857a9775c933b42bd7242dc1fd1,0,0,1,0,0,0,0,0,0,
+between,between/between_ver.m,7fc6e553b38bc57e3829a40b34980c78b0b3ca455e76c0776d684cbd7633f6f8,0,0,0,0,0,0,0,0,0,
+breakimg,breakimg/breakimg_trial.m,2b968f4dcba4ea07341df2e8bc97caad152242d8ba475b0e22c6bec0699bc065,0,1,0,0,0,0,0,0,0,duration fixation key
+breakimg,breakimg/breakimg_ver.m,981e0c326e879e0a4b3fd46a448664dd2c3cf2c62530f85db531ed71a5659f09,0,0,0,0,0,0,0,0,0,
+consat,consat/consat_doTrial.m,29ad01a535907fd461c6ae3bd68d0c7411e0f452927d4be8c521a74940d3c9f9,8,0,0,2,15,0,1,0,0,
+consat,consat/consat_trial.m,ec18844d6fe218a60e1fcbfc88e507cdd2e10e7270916db3611073b30d06ddbd,0,0,0,0,0,0,2,0,0,
+consat,consat/consat_ver.m,48542f7bab1c3d2c63f1d53f4a962ecc2813fb434fdec9b2642543093f871463,0,0,0,0,0,0,0,0,0,
+consat,consat/make_grating.m,41a7aef94ce67610ed26553d7c427217173258fc9e221de7043f52acda227dea,0,0,0,0,0,0,0,0,0,
+consat,consat/pixel2visual_angle.m,354f22be05454af8cd1735f23f78517f1fc9747bf0238435eec0c784867b2870,0,0,0,0,0,0,0,0,0,
+consat,consat/shift_code/Resting_state/restingstate_v1_andreia.m,8b55b3cef347366a6329334812b12ee942cffce40f6f056a29695e7994e647b9,0,0,0,0,0,0,0,0,0,
+consat,consat/ssvep_saturation_eyetracker_v05.m,01d71d289395044af1279b0ebc8f371532549fb490c5fca5da228f20c8bb27eb,0,0,0,0,0,0,0,0,0,
+consat,consat/ssvep_saturation_eyetracker_v05_lmtest.m,979e6a0c702830533cb9147eb9827e9e017d6615185243717e6aa9a71acc2de1,0,0,0,0,0,0,0,0,0,
+consat,consat/visual_angle2pixel.m,cba82f3f29c3b89d35530847167c5dfae0c6aa1cde45c4e97cf62d2ca1e9c724,0,0,0,0,0,0,0,0,0,
+dancingladies,dancingladies/dancingladies_createBlockListFromExcel.m,cfa9cba0ca825c5b86a216fade825ad92781a25518d2683ed24c015740e6a7ae,0,0,0,0,0,0,0,0,0,
+dancingladies,dancingladies/dancingladies_trial.m,c8c2381a6129104dc3b1248c5d776ae4869406d41600f80f62887a81447ee102,0,0,1,0,0,0,0,0,0,key
+dancingladies,dancingladies/dancingladies_ver.m,d42221e676ab353efffc57722576284a5b0ff7a9cd844ecaf86c563b7015e3ce,0,0,0,0,0,0,0,0,0,
+emotion,emotion/emotion_loadStimuliBySite.m,ae975b57bfbe0c71f57819665041ae9d51dab94238aaae4ecf737722e450bbc1,0,0,0,0,0,0,0,0,0,
+emotion,emotion/emotion_lookupLanguageBySite.m,887c8bfbeaf5476d0a6573d5e0aa3b0995c5c056fdbda2b3041c53047642dc07,0,0,0,0,0,0,0,0,0,
+emotion,emotion/emotion_trial.m,1c01189045e2e15fb8625bf5e3e7d9efad2d70f4a8ff961bb81932a124c969e8,0,0,1,0,0,0,0,0,0,key stimulus
+emotion,emotion/emotion_ver.m,add7e91df9787456517e59ce9cc68a1126e1fffd63ee327765370e2a7f9ed95e,0,0,0,0,0,0,0,0,0,
+et_hab,et_hab/et_hab_makeBlockList.m,20fff7d3682419b3eea1923fa35db38a1db84d54c18bcaffd49416accd67415a,0,0,0,0,0,0,0,0,0,
+et_hab,et_hab/et_hab_trial.m,f26f89271cf20a425a4c2b63f508cd7e889e4b0ca269f7b3ccef4d978845b622,2,0,0,0,0,0,5,0,2,
+et_hab,et_hab/et_hab_ver.m,85f18fe840c5156c2db0ad32c088f29524913765431c8015e8ff675e8e04187b,0,0,0,0,0,0,0,0,0,
+face_ssvep,face_ssvep/face_ssvep_createBlockList.m,84061e72789251e6abbb59cffc743335c0db7a49dd57c51f0be2c7c65f5488d1,0,0,0,0,0,0,0,0,0,
+face_ssvep,face_ssvep/face_ssvep_defineEvents.m,4434d7a5abd6aeb1ba01feb007eed18bb0f778d00a87d41b09b364f32605da15,0,0,0,0,0,0,0,0,0,
+face_ssvep,face_ssvep/face_ssvep_test.m,7a9f455c771f309eee09f2a6ebb4a32722715ee93a614e53338c37969bc90a58,0,0,0,0,0,0,0,0,0,
+face_ssvep,face_ssvep/face_ssvep_trial.m,295943df1ddcbdd0b204da665b9d3a9e3614699d32101b988dc794e05c100a90,2,0,0,1,0,0,2,0,0,site
+face_ssvep,face_ssvep/face_ssvep_ver.m,70eb1d9229cce3c8a62dadd1e7fcef10a7717ae0e286ba35a8ed153fd60bad58,0,0,0,0,0,0,0,0,0,
+faceerp,faceerp/faceerp_analyse.m,29b24d17c455bebf3d69976cb496d4699db2c73c67b54931785c9dc90b8081bb,0,0,0,0,0,0,0,0,0,
+faceerp,faceerp/faceerp_defineEvents.m,ad94fd1365ecb3627292a3f4e3c05d2fdb76af125e08363b473cca6a8dd3b991,0,0,0,0,0,0,0,0,0,
+faceerp,faceerp/faceerp_makeBlockListsFromOrder.m,214ebf37066088be9c6ef83bdd950f97c41b6017808a44d03dc2ff50db7028ac,0,0,0,0,0,0,0,0,0,
+faceerp,faceerp/faceerp_trial.m,974376f1cfec22feefba2a27a3b07c3488e2ce00631088b1059f642838b74530,4,0,0,0,0,3,3,0,0,delta_blank delta_face delta_fix duration_blank duration_face duration_fix offset_blank offset_face offset_fix onset_blank onset_face onset_fix
+faceerp,faceerp/faceerp_ver.m,4b74fc5a33d9efeefa61962ac30024d8050e833609275a47a908983fcfd77515,0,0,0,0,0,0,0,0,0,
+fasterp,fasterp/fasterp_analyse.m,242a66783ebfa2399dafabc62a9e0776bb86d6dea3076aa698b0603256348f21,0,0,0,0,0,0,0,0,0,
+fasterp,fasterp/fasterp_analyse_ft.m,f95671aa4a309710d43a41481a1b898fa8c220cec464ca8e9d005db900114aa2,0,0,0,0,0,0,0,0,0,
+fasterp,fasterp/fasterp_defineEvents.m,9acfa18514868332ba43f1fe77554b1cbcb97e39da855b8fa200a2b4c1de3989,0,0,0,0,0,0,0,0,0,
+fasterp,fasterp/fasterp_plot.m,6c137d9a14cf5c2c1d3f6e9a34434805eaf086b18c4a9f0ada04029b2948e168,0,0,0,0,0,0,0,0,0,
+fasterp,fasterp/fasterp_trial.m,64314553ae85f2790cc02d0c932f7690acfbf3249d9448bec1b82548c23b9381,4,0,0,0,0,1,9,0,5,blank_delta blank_duration blank_offset blank_onset shrink_delta shrink_duration shrink_offset shrink_onset stim_delta stim_duration stim_offset stim_onset
+fasterp,fasterp/fasterp_ver.m,a20f1e0c115a897ce18f17081f390246bb9495acdae47a654123c9506041cb84,0,0,0,0,0,0,0,0,0,
+fasterp,fasterp/fasterp_visualise.m,5ea9eccdd369a04a7df9d18117ed2326183c7e0c2593b2e8ba347013bc064ef9,0,0,0,0,0,0,0,0,0,
+fleetingfilms,fleetingfilms/fleetingfilms_INST.m,40921e38cacd0de3d9e91828cf98b2b14648a18a804c423f69893af6169c0f3f,0,1,0,0,0,0,0,0,0,duration fixation key waitforkeypress waitforkeypresskey
+fleetingfilms,fleetingfilms/fleetingfilms_PRAC.m,8556a5b8a00cf6ce72468299bbfece9b6e8a98e4f2a4a89c9b46c411f7b9366c,0,1,0,0,0,0,0,0,0,duration fixation key waitforkeypress waitforkeypresskey
+fleetingfilms,fleetingfilms/fleetingfilms_trial.m,b802c210ec0138e6b03e134441d42c7f85c79958bc9e2aa8d7e5b025239c7366,6,0,0,0,0,0,9,0,0,FixationOnset1 FixationOnset2 FixationOnset3 H1 H2 H3 ImageOffset1 ImageOffset2 ImageOffset3 ImageOnset1 ImageOnset2 ImageOnset3 Response ResponsePromptOnset ResponseTime SpacebarMessageOffset SpacebarMessageOnset StimulusType TrialOnset W1 W2 W3 adjectiveOnset correct pictime rt
+fleetingfilms,fleetingfilms/fleetingfilms_ver.m,21cfafa80f74e081d14fd47275a326094c90c7bb7d0c498f705386f0d4066daf,0,0,0,0,0,0,0,0,0,
+fleetingfilms,fleetingfilms/stimuli/ff_makeAdjectiveImages.m,cb01ca53f13de31f86445b62b9c06fdbaacf9019b82a76a093681a50808fced8,0,0,0,0,0,0,0,0,0,
+fleetingfilms,fleetingfilms/stimuli/VS_makeAdjectiveImages.m,2c2bed43cb55f32ed56b65ee9cafcd466a22c54d327060a3c3f8d5f8ce805d59,0,0,0,0,0,0,0,0,0,
+flickererp,flickererp/flickererp_trial.m,a869a90f2b709c5a2c42e8c0269779e45fafbaecc55625cda00be971fc2b3dea,5,0,0,0,0,0,8,0,3,actual_fs_mu acutal_fs_sd cb_duration cb_name cb_offset cb_onset freq ic_duration ic_name ic_offset ic_onset ic_rect skipped
+flickererp,flickererp/flickererp_ver.m,8ac04568e65708f2f00a702d73f1182c4b5308d7303cd6ec2b1c8f4671e5b049,0,0,0,0,0,0,0,0,0,
+fomo,fomo/dotpatterns.m,1cc949c3e2bd0a453947e3f20a94761599383f1ff03523bac405819b92c6e6e3,0,0,0,0,0,0,0,0,0,
+fomo,fomo/egidrawform.m,490dac23a787348dfc17e284418cb604c94962e07eeb9fed9a708166c3090978,2,0,0,1,2,0,2,0,0,
+fomo,fomo/egidrawformotion.m,f16cc65d860a804983ca967ecee1e37561b8596b88c903c89b43350a2c524fda,0,0,0,0,0,0,0,0,0,
+fomo,fomo/egidrawmotion.m,cb60e27e3124a7be18083a1131fe98dda349f2432458dfd981d9851607c3b39d,2,0,0,1,2,0,2,0,0,
+fomo,fomo/fomo_defineEvents.m,1a91b24875a509e09d9f0460ee2c94df8bfe05db974bc5cf8e3a5d4b7629d616,0,0,0,0,0,0,0,0,0,
+fomo,fomo/fomo_trial.m,8704546a8cf7d5ab79a4279b17645a7527bc8efa326c87088e7d2dae2c6a70a6,0,0,0,0,0,0,1,0,0,
+fomo,fomo/fomo_trial_dbg.m,02d2a0516f3fe8689118ebe99e92b505d32144ab074fa57680029c235465cc14,0,0,0,0,0,0,1,0,0,
+fomo,fomo/fomo_trial_te1.m,cb413524d8ab503dbd1397cfbda5d7f0fc94d660a28b1c42f84085b7c60836d3,0,0,0,0,0,0,1,0,0,
+fomo,fomo/fomo_ver.m,39903935fa275addef4f12cb66e9d40709137083065da3628cdff030b9e97607,0,0,0,0,0,0,0,0,0,
+fomo,fomo/resetdots.m,841e7cbda26809b22b37e41ac65d1dda8d0cdac9098d7b62d4b1af63efeca06c,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/displayoff.m,c3c471a3128889befcfc9057768473f6fbf962178282b3d708a3b42ef45dbb9b,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/displayon.m,012bd0846aed7b63ab46c360af3968e123bc3cbc9104788ea1f1ab83f862e9df,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/egi.m,5518e6af2526b1c3e8c7f58ca8074288cb27c7a04487304764a8fc0f97b8be4d,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/egidrawform_dbg.m,8f9a21453871bcd90f6e4a33bf2461d5bb721bbd1d79488866d22290972f5538,2,0,0,1,2,0,2,0,0,
+fomo,fomo/support files/egievents.m,e5f34d712a2462767b99750595d094273765303e2204f473122407eb525accc3,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/egifminter.m,06712832a25e2a38f8dfebb1dafe990b1b94af351ac2e54aaccedaed88b90a9c,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/egiprompt.m,9a88fd17024d2f089d96d5f358dd31a6c92d42465d67328a5f0729250ea01c23,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/egistart.m,b04ac6ff7b90f6df2e787731a385fc3ef6d9d3dcbdddeb5828796eba2878e19e,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/egistop.m,7156a2a5ac5e9b6497a932216b4c978366ffe034bc719aaebd05393fdece1ffd,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/makefix.m,6623280dd23960d659ca24b91e6f1179e622f09480ba140046cb09275eaa7c46,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/promptforkey.m,80b24d1ea929db023fe276b463e2b3742234e991af023f7c2bc9a07f34ec252f,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/savestate.m,92cc0e7f2c186ac1b4c73bfd923100edc3d099e9d77e6f343ff84c28334a03e0,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/stripdots.m,458c725fb5a2dbff99be50f8bc71828c1f1219bc5e131abb69a42556eb8c4b54,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/swap.m,1e2ff06ce54832e327e4fafae6f9505c1a16542477a7c8e9d23e49bd8b05aa08,0,0,0,0,0,0,0,0,0,
+fomo,fomo/support files/timestamp.m,ca67ef896a0b45c09c778d395cd3084121f243d2d9c6bcaf57edf01a74e77b5c,0,0,0,0,0,0,0,0,0,
+fomo,fomo/updatedots.m,4546789a1a1a18e17d1da8b16d37de960c5a1555fa224aa89faa28ea7be04561,0,0,0,0,0,0,0,0,0,
+foodpref,foodpref/foodpref_analyse_one_trial.m,d6f3e0046d3f11c1ee830227d8ed5822b25e59d8e4794e4430b7d045addb90a3,0,0,0,0,0,0,0,0,0,id
+foodpref,foodpref/foodpref_collate_batch.m,2064910a2922a4fa99f836f1efec9b885aef1ad1845d433fb22ba9e07cde1151,0,0,0,0,0,0,0,0,0,
+foodpref,foodpref/foodpref_collate_one_file.m,dc74d2e77f708b194f086ccbfdeceede6cf381967ad2f35b67df07e51b0b442b,0,0,0,0,0,0,0,0,0,
+foodpref,foodpref/foodpref_instr.m,b12f65a2d7b2305347deac7863206f04f8537acbc0241df0f22189a25a8d71a7,0,1,0,0,0,0,2,0,0,backcolour duration fixation
+foodpref,foodpref/foodpref_makeBlockList.m,399d5d939fba26de99e0cf473e7c92738fa9f665a2b4ccde9989c5f0d402709c,0,0,0,0,0,0,0,0,0,
+foodpref,foodpref/foodpref_summary_viz.m,3456a82b4d1d0722c8437aeb88a77c2a44153d55b9f3d2e7a64fa7df7912e7ab,0,0,0,0,0,0,0,0,0,
+foodpref,foodpref/foodpref_trial.m,685d2b59039c3a64651621491711d64759f056b17ec996b885e019f441fc0059,2,1,0,0,0,0,6,0,4,backcolour duration key probe_image probe_rect probeside response_correct response_made response_made_left response_made_right response_rt
+foodpref,foodpref/foodpref_ver.m,fe9323c98c69a59227b3d45d861dee89a4365f4fa109c4584d6f30182fb9f5a5,0,0,0,0,0,0,0,0,0,
+gap,gap/etGap_Summarise.m,323cf6fbd200d598dcf48331a875078eadbb343f9c41f4d03efa34873e0578e9,0,0,0,0,0,0,0,0,0,
+gap,gap/gap_block.m,f545208c149e84c78bcd0e5e0848b340c3a0164916290687d3220511d2adb137,0,0,0,0,0,0,4,0,4,
+gap,gap/gap_block_catchup.m,51faf688847a6206f1ebc9e1df68622f1a49e51e9678708823fafe71b85ed723,0,0,0,0,0,0,2,0,4,
+gap,gap/gap_eeg_defineEvents.m,8e007cf57e18ceaf9a15dc51b4a8eab2c912faf4eca36a1cae03621ca7461269,0,0,0,0,0,0,0,0,0,
+gap,gap/gap_findCatchup.m,14d92f3c67da002c1780d231fe629f0b4e04c2c9b3fb176a8ffcff8e83a1d65f,0,0,0,0,0,0,0,0,0,
+gap,gap/gap_tpc.m,c2fecc3ef34803baa0b0ce13430d8a6cd7d083373ec811f31fbeb7cda72e1e7e,0,0,0,0,0,0,0,0,0,
+gap,gap/gap_trial.m,2e962132e6ba0eacaf679e8e5026deb05dcb4acbc8ddfae6bf506375f09ef994,2,0,0,0,0,0,8,7,9,audio_system srt valid validGazeNotStuckOnCS validGazeOnCS validGazeOnCSAtPS validGazeOnCSReason validGazeToOppoPS1200 validGazeToOppoPS1200Reason validGazeToPS1200 validGazeToPS1200Reason validGazeToPS200
+gap,gap/gap_trial.m.old.m,17b2d5ff929f39ab5f41bf9df7efc2fca6eec67bc57acac54e7fb1e781536577,2,0,0,0,2,0,8,0,9,valid validGazeNotStuckOnCS validGazeOnCS validGazeOnCSAtPS validGazeOnCSReason validGazeToOppoPS1200 validGazeToOppoPS1200Reason validGazeToPS1200 validGazeToPS1200Reason validGazeToPS200
+gap,gap/gap_trial_eeg.m,a0ad3b95a7e8aca75429194819194e86fe98ecc104ce23eeff0f8f99e58d6893,2,0,0,0,0,0,11,0,9,srt valid validGazeNotStuckOnCS validGazeOnCS validGazeOnCSAtPS validGazeOnCSReason validGazeToOppoPS1200 validGazeToOppoPS1200Reason validGazeToPS1200 validGazeToPS1200Reason validGazeToPS200
+gap,gap/gap_ver.m,834a2ec2b83c46999c88dcf5c0f6d2fe455bf5c8dce5c7e97709187b59f67641,0,0,0,0,0,0,0,0,0,
+geopref,geopref/geopref_ver.m,78ad6fc9a9acab57a5c4fdf6edfc8172981fed5908f863e55b63073edc1b8554,0,0,0,0,0,0,0,0,0,
+georgia_pci,georgia_pci/georgia_pci_ver.m,1dfdbe5047caeeaa38fc6915d6ec18184b56a1c874c0c03bd88b0fc666642f18,0,0,0,0,0,0,0,0,0,
+image,image/image_trial.m,71387fb73831bdeffbc47d9169ac7fe3ece65c28e9a97863cf4a4d52d26a01ec,3,0,0,1,0,0,4,0,0,duration fixation image_duration image_offset image_onset quit skipped waitforkeypress waitforkeypresskey
+image,image/image_ver.m,821910f7f65a7d59ca2af41cfff95e3499f8eb00bfcbd2044e96c752ca7f321f,0,0,0,0,0,0,0,0,0,
+liveeeg_gan,liveeeg_gan/liveeeg_gan.m,5798545116719b8a76b655b284666ca05efdba4538799b451dac48836bf1aaba,0,0,0,0,0,0,0,0,0,
+liveeeg_gan,liveeeg_gan/liveeeg_gan_trial.m,8ef466a5424ebf41e4e1922c1eac0bad24841f60a0643d0ee3ba8370a30c9482,0,0,0,0,0,0,0,0,0,
+ms,ms/ms_trial.m,0e086a2d6472befdb99b5d55b666f6a63b29ba70f124db991ec969f7a89f0976,2,0,0,2,1,0,3,0,4,duration skipped trOff
+ms,ms/ms_ver.m,57c591bd263cbade1612b6e3977214b4124df7a7afb81e8bd586178355f02623,0,0,0,0,0,0,0,0,0,
+ms_biomotion,ms_biomotion/ms_biomotion_trial.m,e8f6655fff645ff45d8f1c2bf41cce8a111c74ad0c91bafd74bfaec64d5aeb8b,0,0,1,0,0,0,0,0,4,aoi_left_prop aoi_right_prop backcolour fixation
+ms_biomotion,ms_biomotion/ms_biomotion_ver.m,870d7958861a655dc8174a6a8679b4c61908e1d8a746e3c5e2ff1c0020035e00,0,0,0,0,0,0,0,0,0,
+ns_50faces,ns_50faces/ns_50faces_defineEvents.m,54b7f1d08bee4491fa5a3168d29eae7cd9fe11bfa9c261635d9531da2b29808d,0,0,0,0,0,0,0,0,0,
+ns_50faces,ns_50faces/ns_50faces_trial.m,29ddae4b9489ba6e526b1403142911d801dff9404efd074fc8b430454dd1b00e,0,0,1,0,0,0,0,0,0,key
+ns_50faces,ns_50faces/ns_50faces_trial_stream.m,85cce2f8c42594ad1bc29ff09addb795a3117462112b8535aeae2a877cab11bc,0,0,1,0,0,0,0,0,0,key
+ns_50faces,ns_50faces/ns_50faces_ver.m,a1a2a2e6b603fb503d53f8c5df520cab94c4773a84faed48b9e0bea9630b9101,0,0,0,0,0,0,0,0,0,
+ns_cont,ns_cont/ns_cont_adjustLists.m,e3871595d57772ef510776ea32f460281d70b9651bb413b7d851984e7bf66dba,0,0,0,0,0,0,0,0,0,
+ns_cont,ns_cont/ns_cont_getStimDims.m,f745216184ac2947e1afcd9cfa66d9c4f43c6fc58af61f833547b4fe390028d7,0,0,0,1,0,0,0,0,5,
+ns_cont,ns_cont/ns_cont_init.m,c49bfaad58a1ba8d13e9ae13bf277a24a1e29537b09b5e1efc79909dc47de275,0,0,0,0,0,0,0,0,0,
+ns_cont,ns_cont/ns_cont_oneTrial.m,2b65d8a038d196b26c2cc00f709bcd18afedbbdf4a2c458c0589987ae6053468,0,0,0,0,0,0,0,0,0,
+ns_cont,ns_cont/ns_cont_trial.m,1e68ea36381f8780e88a534bb8fa8c63ed27c549fb9e9406455f596c163f3002,6,0,0,1,0,0,10,0,20,ChosenStimulus FixationImage FixationSound InitPresentationDuration RewardAnimDuration RewardStimulus SRTBall SRTReward ScreenHeightCm ScreenWidthCm Stim1TLImage Stim1TL_AOIProp Stim1TL_AOITime Stim2TRImage Stim2TR_AOIProp Stim2TR_AOITime Stim3BLImage Stim3BL_AOIProp Stim3BL_AOITime Stim4BRImage Stim4BR_AOIProp Stim4BR_AOITime StimDiameter StimFrameGapFromEdge StimFrameHeight StimFrameWidth ballsOnset contingency fixOff fixOn gazeOnStim rewGaze rewOffsetTime rewOnset skipAny skipFixation skipReward
+ns_cont,ns_cont/ns_cont_ver.m,5abef2a488f4df3734cf247b00595b2e5d96af69b526817fafd30ec12eab561e,0,0,0,0,0,0,0,0,0,
+ns_dollhouse,ns_dollhouse/ns_dollhouse_defineEvents.m,c20da22591525247964771980c120018608053dd11260279b4b169c76e170c4b,0,0,0,0,0,0,0,0,0,
+ns_dollhouse,ns_dollhouse/ns_dollhouse_trial.m,a8a6ea66c97c12a23e9e69a9de1def9555e21e50c4196c05cf740a7f953d343b,0,0,1,0,0,0,0,0,0,key
+ns_dollhouse,ns_dollhouse/ns_dollhouse_ver.m,4d7d5ff15207bbcde03c692bb2b330217e8cb8f2c0dd9f0f9dea36f2775eac78,0,0,0,0,0,0,0,0,0,
+ns_pip_local_lang,ns_pip_local_lang/ns_pip_local_lang_trial.m,b6aaf1859d02ef4d9f38bd25f8b46cc7d7f1d909e6a7e2f13249cda4feccddc3,0,0,1,0,0,0,0,0,0,Key
+ns_pip_local_lang,ns_pip_local_lang/ns_pip_local_lang_ver.m,303b0276742585990b3e1c51c469c946245e01ab45b7be8b033c6d3ae9987c0f,0,0,0,0,0,0,0,0,0,
+ns_pip_peppa,ns_pip_peppa/ns_pip_peppa_loadStimuliBySite.m,50f75258bce68f14d1481418c7873439957da72bf252584ffa462afa77056b75,0,0,0,0,0,0,0,0,0,
+ns_pip_peppa,ns_pip_peppa/ns_pip_peppa_lookupLanguageBySite.m,5aff4df6c094940efc4a0ef409a7f73df9b8e7aeadd295da5bafe36b97b41a47,0,0,0,0,0,0,0,0,0,
+ns_pip_peppa,ns_pip_peppa/ns_pip_peppa_trial.m,988511d7cc407bfbf99eb7d2a7ff0194d1729eb0d96a261cd81426e0b8976b53,0,0,1,0,0,0,0,0,0,key stimulus
+ns_pip_peppa,ns_pip_peppa/ns_pip_peppa_ver.m,ad044a134336d8094969d306a1de94a2b1d90836cf7999d38e88307945e24b3e,0,0,0,0,0,0,0,0,0,
+oddball,oddball/oddball_listVideoChoices.m,92cb15295b2f73b8e7cd579b2c6567176ea6807ba6b0432e7656695b3c61b866,0,0,0,0,0,0,0,0,0,
+oddball_pond,oddball_pond/oddball_pond.m,45f75f97ab395c4eb94bb9e59f794b6553b667bd84574a026b96118ffab43d8a,0,0,0,0,0,0,0,0,0,
+oddball_pond,oddball_pond/oddball_pond_defineEvents.m,7473e1fe64661f0f8aa772734707fd22c9d95e6e87aa96f02bb7e17a4ffe2c00,0,0,0,0,0,0,0,0,0,
+oddball_pond,oddball_pond/oddball_pond_extract_stimulus_latencies.m,d9c035e76fb4cd82efbe2aca52c4f97beb3c31c2b6db6b7686c94692e416f472,0,0,0,0,0,0,0,0,0,
+oddball_pond,oddball_pond/oddball_pond_listVideoChoices.m,b948f68ecc9555245de4a7e921f6d39362f89a13c9bee761e366b397dab28944,0,0,0,0,0,0,0,0,0,
+oddball_pond,oddball_pond/oddball_pond_make_trl.m,6e13761da1cdaf690669d0a580cfc703c966922c9ff3e9df92722159c5de44cc,0,0,0,0,0,0,0,0,0,
+oddball_pond,oddball_pond/oddball_pond_orderTrials.m,c5e7b5846f776ecfa20cc5862066f700cf64ec1338f7ec03bc0660b427ed20fa,0,0,0,0,0,0,0,0,0,
+oddball_pond,oddball_pond/oddball_pond_trial.m,79ec05763b4e50ca91eddfb4be80469a5dd6c90e1e5e0eb0d3155308c415e5aa,2,0,0,0,0,0,1,4,0,
+ph2_mmn,ph2_mmn/ph2_mmn_block.m,923b51662c84f6ea166be55bb86e375d027f6d0db0fafa120bc834a0bb61a390,4,0,0,2,0,0,1,8,0,NumSamples
+ph2_mmn,ph2_mmn/ph2_mmn_defineEvents.m,81a445370f92171ebdc05b0b7006b21c9a9373939b5f6f9d8653c7b8db2554f7,0,0,0,0,0,0,0,0,0,
+ph2_mmn,ph2_mmn/ph2_mmn_makeTrialOrder.m,1bd00ff46c8c79d718b715ab0462313fa9903518751d78ee6e5ef6d4ed6d5e1d,0,0,0,0,0,0,0,0,0,
+ph2_mmn,ph2_mmn/ph2_mmn_trial.m,34fed0e698214c3d3ef0c34dfacef5d1c70715a085438a3e575fd56ced2d4935,0,0,0,0,0,0,0,0,0,
+ph2_mmn,ph2_mmn/ph2_mmn_ver.m,7957ba391940a6ebce2b5800e3708c7f3b445cd5654cec33494686f48b482f34,0,0,0,0,0,0,0,0,0,
+plr,plr/plr_trial.m,a4d47491cd47f18f39f1833cec7a5641a6ecad4af2a9b5f7679bcc09ac6108dd,0,0,1,0,0,0,0,0,0,key
+plr,plr/plr_ver.m,88bc90030d3c8696efa155460e01dad4834518abee576bb9cbe301dd5a5224f9,0,0,0,0,0,0,0,0,0,
+popout,popout/popout_scramble_face.m,3cbf8ddbebe3aa4a26f12c363b702421835372f835547793815b4386e3449280,0,0,0,0,0,0,0,0,0,
+popout,popout/popout_trial.m,62fe37d6cdb11729d08607412bac2f98f262b1853548530b90a87d1396415b2a,1,1,0,0,0,0,0,0,0,duration music site
+popout,popout/popout_trial_music.m,96d8ecf2e1783dc9e145407cdffdbdf88f91a196c2bb2b2f78fc81f448ea4283,0,0,0,0,0,0,0,0,0,music
+popout,popout/popout_ver.m,06fd1093bab71df5b17ac10d294dad2be46a81ed3636c68401861eb958ca7ac5,0,0,0,0,0,0,0,0,0,
+reading,reading/reading_defineEvents.m,48fd292404ab9e94aee9e8a7bc48724f25b4d301ead5338af4b818b0f0e6f0e3,0,0,0,0,0,0,0,0,0,
+reading,reading/reading_trial.m,176fdb5f9fe42eb63b6f9effe0c524a4bd4401209a368196b1ad368cf391c747,0,0,1,0,0,0,0,0,0,key
+reading,reading/reading_trial_stream.m,c5d7894e0b27b91b0f93a75a06f0fc2bb6aefa8d7e724a1cf5a6c8031940ca61,0,0,1,0,0,0,0,0,0,key
+reading,reading/reading_ver.m,426a8b4e39a0dded75265559dafa5554c9ee321a6e5ddcbfb24c1751bc8186a1,0,0,0,0,0,0,0,0,0,
+resting_pond,resting_pond/resting_pond_defineEvents.m,c7729becd918f637fb1d986515737084ff9596d3677ca6c9b8025270c46ab05a,0,0,0,0,0,0,0,0,0,
+resting_pond,resting_pond/resting_pond_trial.m,a66323178c73f9d5ae41e36385041193ecd0b9d4cfb05ce992ae7e1d069d3c70,3,0,0,0,0,0,4,0,0,crit_clean dur_clean duration offset onset quit skipped timed_out
+resting_pond,resting_pond/resting_pond_ver.m,1e45b8a163846c56114dfbed52b01184cf8e99b4f131d571a65614c94ffa95f6,0,0,0,0,0,0,0,0,0,
+resting_sensor,resting_sensor/resting_sensor_defineEvents.m,ced0b3007625027c3fdd433ba77666158a77761ab7e8e9afd62125ff4177a695,0,0,0,0,0,0,0,0,0,
+resting_sensor,resting_sensor/resting_sensor_trial.m,2c32399a2388efe4c3fe6aefc2e546676c4cf0599a956e709aae915b286ed2fc,0,0,1,0,0,0,0,0,0,duration fixation useeyetracker
+resting_sensor,resting_sensor/resting_sensor_ver.m,7b3a22f1d20febe16a2fd86495ba062b18861f73ab8b7c94fefc08487a2c3762,0,0,0,0,0,0,0,0,0,
+resting_sleep,resting_sleep/resting_sleep_defineEvents.m,ea91436c1cd0c3220597da47e3c5f6d402019c022d4ffb776365e01dbd436686,0,0,0,0,0,0,0,0,0,
+resting_sleep,resting_sleep/resting_sleep_trial.m,dd42d8e84804b4a4f77c594ba9b5bc9c750b39906b9bcc6174833a5c88f377f4,2,0,0,0,0,0,2,0,0,duration skipped
+resting_sleep,resting_sleep/resting_sleep_ver.m,3f5654502cc0b9ef452aa12bed2c863b4a62d9b973639e78e52a432c3f62600f,0,0,0,0,0,0,0,0,0,
+restingvideos2,restingvideos2/restingvideos2_defineEvents.m,8feb3a936a81ff580fe7b24ad00b3cb59798da89b591fc2facc54fec2a47cc91,0,0,0,0,0,0,0,0,0,
+restingvideos2,restingvideos2/restingvideos2_lookupLanguageBySite.m,7e5d21c9876f3fd2c254ca95588580c80d5c532f544da487a6bbe2f5676e8693,0,0,0,0,0,0,0,0,0,key
+restingvideos2,restingvideos2/restingvideos2_trial.m,0fb32f5e9af385be6fd048adcf1eab44eb833e09967867f1cffc82f716ba5361,1,0,1,0,0,0,0,0,0,key site
+restingvideos2,restingvideos2/restingvideos2_ver.m,e1597f638f7442a13892caeecd422f3dcc445ea57d0a9bbbe328c3cbbf2e7b90,0,0,0,0,0,0,0,0,0,
+restingvideos2,restingvideos2/restingvideos_block.m,78ebb55e5359f324bf01d3add116840bff715a6cf0a1bc4fb8b45d0897729d17,0,0,0,0,0,0,0,0,0,
+restingvideos2,restingvideos2/restingvideos_count.m,3d6ba4a376d09f0a35b93c4c28fbaabbc70281d812087118652ee8111d16572a,0,0,0,0,0,0,0,0,0,
+restingvideos2,restingvideos2/restingvideos_trial.m,aadd7fa362fc34ba3b7f7ffd048d4918d78230db188de99132c787397544c040,1,0,0,0,1,0,5,0,4,
+rocket,rocket/rocket.m,4561ce30b342d056a894f437ec9aaa89d76ee68ceebcbabd52a20d50f045e222,1,0,0,0,2,0,8,0,2,
+rocket,rocket/rocket_defineEvents.m,49c4db2c108f49a21f3b8ec73f8886d4c939dd781f53fe23895278a52add5122,0,0,0,0,0,0,0,0,0,
+rocket,rocket/rocket_makeOrders.m,3d0e83aa0e6d581521845c7d13c27fff83e3a3776b553f7fb6dc577ae961c6ed,0,0,0,0,0,0,0,0,0,
+rocket,rocket/rocket_rest_angle_calc.m,06847efb34800c9c24d8cfa80857d7d58eb2ea95f4006e92587e2153b5ecd44c,0,0,0,0,0,0,0,0,0,
+rocket,rocket/rocket_test01.m,2ea93b4b348660c2dc1fa8ad0d9c16569e0f080a37ee4ef5463b1f959c2b91f8,0,0,0,0,0,0,0,0,1,
+rocket,rocket/rocket_trial.m,409b2a6808f2bb5a2a2d89fe546b985e57d73ec295a8bec07ef1c6a67c9b4bbe,0,0,0,0,0,0,0,0,0,
+rocket,rocket/rocket_ver.m,8dd677b02608fa096a981f0e800c7d90e41a4a0bbd28d0510bb461cc66656e28,0,0,0,0,0,0,0,0,0,
+singing,singing/singing_markers.m,8e8779e30e5136c2b55a3fb622fd1892055d5ad6de769714664797477acde25c,1,0,0,0,0,0,3,0,0,
+singing,singing/singing_trial.m,8e8779e30e5136c2b55a3fb622fd1892055d5ad6de769714664797477acde25c,1,0,0,0,0,0,3,0,0,
+singing,singing/singing_ver.m,db9eeee3bf2b8be56c713f85af6b9a4ccb0efb50cf2387edb0e231a68d8f025e,0,0,0,0,0,0,0,0,0,
+speechpic,speechpic/speechpic_defineEvents.m,6bc0239bc1d98866485be5fb3ab4305781fd95f086971bffcbd613234ba08211,0,0,0,0,0,0,0,0,0,
+speechpic,speechpic/speechpic_trial.m,063d2a0679981679434b1bb45bcb3720c5346e06795fd8d9ec24e6ef29e1a682,1,1,0,0,0,0,0,0,0,duration
+speechpic,speechpic/speechpic_ver.m,dda78fb034f2be3963b7fa42f10f6b0bd1a9d57a140dfa783464136d86d373c4,0,0,0,0,0,0,0,0,0,
+static_social,static_social/static_social_trial.m,14534948bfc62ca3cdc81c5dc0da572bad42033bf70fae389623ba24cfa9d0ea,0,1,0,0,0,0,0,0,0,duration key
+static_social,static_social/static_social_ver.m,064f4ea260595f209e801d8e8290b09017638297115c3c50d6b94d29fa06cb6e,0,0,0,0,0,0,0,0,0,
+tactgate,tactgate/tactdemo.m,8e4058f4beb89d679be2d97d6937ae5a6d38a98f03f53e102cd6e0af108db039,0,0,0,0,0,0,0,0,0,
+tactgate,tactgate/tactgate_defineEvents.m,4a20952573b260fadef6f6ef409200ae57ea7ec961fe0a73ff4793526cbe3799,0,0,0,0,0,0,0,0,0,
+tactgate,tactgate/tactgate_short_trial.m,cf663eb980e683ba724ec604225d3c249612c2d854f9954196da4b78b1847d0a,2,0,0,1,0,0,3,0,0,video_file
+tactgate,tactgate/tactgate_sleep_makeOrder.m,7fa37488a60e61b2292838fef8edab63e6b21dc2faf1fb4c99ba3c2e2a82d89e,0,0,0,0,0,0,0,0,0,
+tactgate,tactgate/tactgate_sleep_trial.m,f5a4ac9662830adefe84b029e9a8873df393404f7920484bf718e01b1b6ad327,1,0,0,0,0,0,2,0,0,
+tactgate,tactgate/tactgate_trial.m,2d8ce8c9ad3834223acf959ce74fb0a42a22d0ab73ce41e431b43557421b0c90,2,0,0,1,0,0,3,0,0,video_file
+tactgate,tactgate/tactgate_ver.m,7a442168c493f925882905d01eb2e78791f9cac4b9c6429f7c0d4407d994f48a,0,0,0,0,0,0,0,0,0,
+video,video/video_trial.m,cab6c50a48474d4bf9c71632a88a5610cd58983006a6831caf0ed83f8e6bf3cc,3,0,0,0,0,0,4,0,0,fixation movie_duration movie_offset movie_onset quit skipped
+video,video/video_ver.m,30a51ac8dd1899a0f9e7c0054aeea6838153eeb4d0f8c79ab3375172f397c809,0,0,0,0,0,0,0,0,0,
+vis_ss,vis_ss/vis_ss_defineEvents.m,f127f6dab21165f511246f47e460928941565aa95ca9b0281042303b692d1bcc,0,0,0,0,0,0,0,0,0,
+vis_ss,vis_ss/vis_ss_orderTrials.m,2c8d6ad43ed18cc055d6f8e8292f81afabf4868f898e00d0a171ed2e8ecca78e,0,0,0,0,0,0,0,0,0,
+vis_ss,vis_ss/vis_ss_orderTrials.m.old.m,cdafd66b6f5d85257ce9abe20d34dfe6ba8128cb6c4f65c86848ac8cc1f9bbdb,0,0,0,0,0,0,0,0,0,
+vis_ss,vis_ss/vis_ss_plotStimuli.m,dd69c57c2c0eda670d5169818b9938c21a2b6ad08bf64be750fd14a18b0eeac3,0,0,0,0,0,0,0,0,0,
+vis_ss,vis_ss/vis_ss_plotTiming.m,4a0b229b160928d69067ac362988f42eefcd99fea5458578a8de3e917302e500,0,0,0,0,0,0,0,0,0,
+vis_ss,vis_ss/vis_ss_sensor_orderTrials.m,38c8bde59d4a9487e1258b67eddf875a89a9e93a393989fb7e0404b14ba70a03,0,0,0,0,0,0,0,0,0,
+vis_ss,vis_ss/vis_ss_trial.m,54093022b476e2488b9202f792eeb2900efd7785c2c6dbcd2d5c936566151c5a,3,0,0,1,0,2,4,0,0,actual_fs_mu acutal_fs_sd duration duration_actual offset onset rect reversalduration skipped
+vis_ss,vis_ss/vis_ss_ver.m,fb4782cc4be4f5946634de1055d3ae242b4a77591bc70d190ff56d2c501890e2,0,0,0,0,0,0,0,0,0,
+vissearch2,vissearch2/vissearch2_block.m,44cf2535e9602def99992769dfec4a6f017c0893fefb8476abcd33bdaa52f156,0,0,0,0,0,0,0,0,0,
+vissearch2,vissearch2/vissearch2_trial.m,7f1f7238483ca69fe68deb342392f612b5a3856e8f6b16fee7209df57ad7deae,5,0,0,1,10,0,8,0,12,duration
+vissearch2,vissearch2/vissearch2_ver.m,0ccbce563f4486b149b5dd6dbebfa0356e2cba33d80e02be2cc8ee42b936ea8f,0,0,0,0,0,0,0,0,0,
+vissearch_ox,vissearch_ox/vissearch_ox_makeBlockListFromExcel.m,20bfdd246cdf15f3d0d768ffe18c4f0c1be8675d7c1a571eee9f178a03c1d121,0,0,0,0,0,0,0,0,0,
+vissearch_ox,vissearch_ox/vissearch_ox_trial.m,5383d890a679b5c03cccfc03b9993d84cc5c7b29914639dd12af5785ee4774ef,0,1,0,0,0,0,0,0,4,duration first_look_AOI_idx first_look_AOI_label no_looks_to_any_item target_was_first_look
+vissearch_ox,vissearch_ox/vissearch_ox_ver.m,1f0f0540e6eecb24b2aa9f0a6b528d5ed517c3ef9606109d54d6cd9cdcf64848,0,0,0,0,0,0,0,0,0,

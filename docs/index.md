@@ -1,4 +1,70 @@
-There is not much documentation here at the moment. For now, the only pages
-that exist are:
+# Task Engine v1 development handover
 
-- [teAnalysisDatabase](teAnalysisDatabase.md) (incorporating teAnalysisClient and teAnalysisServer)
+**14 December 2026 · Development branch `dev-v1` · External timing unqualified**
+
+This branch is the authoritative home of the v1 design, validation results and
+next steps. The [changelog](../CHANGELOG.md) records what changed. The existing
+TE banner still says 0.91 Beta. The branch name describes work towards v1.
+
+## Start here
+
+1. On the development Mac, use `~/codex/TaskEngine2-dev`. Run `git status -sb`,
+   `git log -3 --oneline` and `git remote -v`. Check the remote is
+   `xxlukexx/TaskEngine2` and the current branch is `dev-v1`. Compare with
+   `origin/dev-v1` after fetching if you need the published state.
+2. Use [native MATLAB setup and checks](native-development.md) for R2026a.
+   Start with `startTaskEngineDev` in a fresh desktop. The earlier
+   `use_native_te` launcher selects the original checkout.
+3. Pick the relevant guide below. Check [the evidence register](evidence/README.md)
+   before quoting a rate or comparing configurations.
+
+| Question | Maintained guide |
+|---|---|
+| Why keep MATLAB and PTB? What should timing guarantee? | [Architecture and clock comparisons](timing-architecture.md) |
+| How do we protect existing studies and data? | [Task migration plan and audit](task-compatibility.md) |
+| How do we measure rendering and preview costs? | [Preview and camera protocol](../tests/preview_timing.md) |
+| What did the native build use? | [Dependencies, startup and tests](native-development.md) |
+| Which audio checks already exist? | [Sound playback](sound-playback.md) |
+| Where is the earlier analysis documentation? | [Analysis database](teAnalysisDatabase.md) |
+
+## What has run
+
+- **Historical external tests.** On one M1 Pro with R2021a and PTB 3.0.18,
+  the camera detected both slow and fast visual stimulation. The preview can
+  affect pacing. The cause of the reported RCT1 site failures remains unknown.
+  The run labelled `Native` used the laptop at 120 Hz on this older stack.
+- **Development checkout.** The branch started at `3de5e1f`. Commit `537cd32`
+  added frame logging, preview modes and tests. `eaee6e6` added native startup.
+  `8767aad` fixed shutdown on struct logs. The general preview default is now
+  `immediate`. The historical paired flip mode is `blocking`.
+- **Native internal test.** R2026a and self-built ARM64 PTB 3.0.22.4 ran TE,
+  read the keyboard, logged 120 image frames and 120 preview requests and
+  shut down successfully. Ten unit tests passed. PTB reported sync failures
+  on both windows. No external or optical measurement was made on this stack.
+
+## Next experiment
+
+When an external monitor is available, first record the actual display modes,
+scaling, PTB backend, engine commit and stimulus configuration. Establish the
+reference at the intended refresh rate. Run the [external comparison](../tests/preview_timing.md)
+with sync checks requested. Retain warnings, first-use behaviour and repeat
+runs. Film a frame counter and the actual stimulus. Compare interval errors,
+phase and missed exposures with preview blocking, immediate and suppressed.
+A failing sync check leaves the configuration unqualified even if a diagnostic
+run completes. Keep the historical RCT1 task unchanged for the first comparison.
+
+Still open are explicit scheduled pacing, automatic preview suppression based
+on time remaining, session qualification and task-by-task equivalence. Test
+audio, movie playback, eye tracking and markers separately. Agree acceptance
+limits before using a configuration for timing-critical acquisition.
+
+## Where the other copies fit
+
+`~/codex/TaskEngine2` was the original timing workspace. `RCTdisplay_1553`
+contains extra RCT1 controls and `task-engine-audio` contains earlier audio work.
+The Windows `timing-mac` and `taskAudit_20261214_161111` folders are historical
+snapshots. Preserve their local changes. Edit the guides here for future work.
+The Mac could read GitHub but could not authenticate a push during setup.
+The authenticated Windows GitHub CLI published the same commits via a Git
+bundle. If that route is needed again, compare the new branch tip on both
+machines and GitHub and check that `master` is unchanged.
