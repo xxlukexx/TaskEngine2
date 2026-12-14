@@ -172,7 +172,9 @@ classdef teEyeTracker_tobii < teEyeTracker
             % convert gaze to te2 format
             gaze = teConvertGaze(gaze, time, 'tobiipro',...
                 'taskengine2', true);
-            obj.StoreNewGaze(gaze);
+
+            % Online AOIs use the same window coordinates as the saved gaze.
+            gaze = obj.StoreNewGaze(gaze);
             
         end
         

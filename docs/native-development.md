@@ -349,7 +349,47 @@ changing `WindowLimitEnabled` mid-session called `ReopenDrawPane`, then
 `ReopenWindow` and `CloseWindow`, which rejects an active session. The test
 therefore configures limits before opening each session. Check changes in
 `foodpref_trial.m` and `vissearch2_block.m` before attributing differences
-to gaze handling. Live tracker and window behaviour remain unchanged.
+to gaze handling. The replay work left live trackers and windows unchanged.
+
+## Checking Tobii window coordinates
+
+On 14 December 2026 we ported the GEN2020 lab assignment in
+[teEyeTracker_tobii](../teEyeTracker_tobii.m). `StoreNewGaze` already scales
+both eyes into the centred drawing window when limits are enabled and
+appends the result to the buffer. Returning that same result to
+`teEyeTracker.Update` makes live AOIs consistent with AOIs seeded from the
+buffer. Do not rescale stored gaze or clamp samples outside the window.
+
+**Mac simulation.** In the shared native R2026a desktop, compare the
+driver at `9ee5f79` with the port using the same flat Tobii packets and
+fixed clock conversion. Only discovery, SDK data and calibration calls
+were simulated and clock measurement was replaced with a known offset.
+The production conversion, update, AOI and save paths ran. The private
+test folder was `TobiiCompare1797285680405` under the development session.
+Keep the fake SDK outside the repository and off the normal MATLAB path.
+
+- `checkTobii.m` used 94,605 synthetic GEN2020 positions mapped back to a
+  24-inch 16:9 display from a 33.7 by 27 cm window. Five extra rows covered
+  unequal eyes, single-eye loss, off-window gaze and binocular dropout.
+  The SDK timestamps, pupil measurements and other auxiliary fields were
+  synthetic. Empty polls added no rows.
+- `TobCheck1797285728051` and `TobCheck1797285738491` recorded the before
+  and after runs. After reopening normal and fast saves with limits off
+  and on, all 33 columns of each matching pair were bitwise equal.
+  Calibration, Notepad, tracker type and sample rate also agreed.
+  With limits off both peripheral membership traces were unchanged. With
+  limits on, 2,162 left and 2,156 right sample memberships changed. Both
+  traces matched an independent pass over the saved buffer. These counts
+  describe samples, not fixations. Saved AOI objects can therefore differ.
+- `TobCheck1797285803022` tested active AOIs with current timestamps.
+  Centre gaze triggered in both modes. Display x positions 0.28 and 0.72
+  triggered the corresponding peripheral targets only with limits on.
+  A newly added left AOI agreed with the existing one's membership history.
+
+Before lab rollout, check the physical Tobii display area and calibration
+with known centre and peripheral targets, with limits set before each run.
+The simulation checks software coordinates. It cannot establish physical
+accuracy or predict how a live gaze-contingent session will progress.
 
 ## Keeping changes separate
 

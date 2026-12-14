@@ -30,8 +30,12 @@ TE banner still says 0.91 Beta. The branch name describes work towards v1.
 
 ## Current priorities for input replay and GEN2020
 
-Agreed 14 December 2026. Steps 1–3 are complete. Step 4 is pending.
-**Start with step 4.** The external monitor experiment below can wait.
+**Tobii gaze port tested on 14 December 2026.** The
+[stored gaze and AOI checks](native-development.md#checking-tobii-window-coordinates)
+passed with simulated input. Check the physical display area before lab
+rollout. Investigate `CurrentVariables` and missing `ev_*` fields separately.
+
+Steps 1–3 are complete. Use step 4 for broader battery comparisons.
 Reuse the Mac's shared MATLAB R2026a desktop when available. The last
 session was `TEDev1797280401015`. Check the session and paths before use.
 
@@ -54,8 +58,8 @@ session was `TEDev1797280401015`. Check the session and paths before use.
 4. **Run GEN2020 with repeatable inputs.** Check the lab battery and task
    versions against `TaskEngineTasks` at `47139a7`. Establish a repeatable
    baseline, then vary one change at a time. Compare stored gaze and online
-   AOI decisions with window limits on and off, especially the Tobii return
-   value from `StoreNewGaze`. Compare trial outcomes, row counts, event
+   AOI decisions with window limits on and off. The Tobii change above
+   has passed fixed-input checks. Compare trial outcomes, row counts, event
    timestamps and fields. Revisit `CurrentVariables` and missing `ev_*`
    fields, task transitions, EEG failure handling and the held lab task edits
    separately. Keep the lab backup at `N:\gen2020` unchanged.

@@ -6,6 +6,16 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Match Tobii AOIs to saved gaze
+
+- Ported the GEN2020 lab return value in `teEyeTracker_tobii.UpdateGaze`.
+  With window limits enabled, online AOIs now receive the same coordinates
+  as the saved buffer. AOI history and gaze-contingent outcomes can change.
+- [Native checks with simulated Tobii input](docs/native-development.md#checking-tobii-window-coordinates)
+  found bitwise identical 94,610 × 33 gaze matrices before and after the
+  change, with limits on and off, in both normal and fast saves. Peripheral
+  hits now agree with the stored gaze. Hardware verification remains open.
+
 ### 2026-12-14 — Replay gaze and keyboard from the same flip
 
 - Added [teEyeTracker_replay](teEyeTracker_replay.m) for scheduled x/y
