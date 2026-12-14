@@ -254,6 +254,7 @@ classdef teCollection < dynamicprops
             % remove previous child props
             if ~isempty(obj.prChildPropsH)
                 cellfun(@(x) delete(x), obj.prChildPropsH)
+                obj.prChildPropsH = {};
             end
             % loop through child props
             for cp = 1:numChildProps

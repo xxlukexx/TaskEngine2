@@ -39,6 +39,33 @@ successful development runs. Both windows reported synchronization failures.
 The internal test used silent mode. It cannot establish physical onset,
 external pacing, sound or movie playback, eye tracking or task equivalence.
 
+### Resource management checks
+
+All runs used the internal display and the native build above. The baseline
+was `31c47be`. The [test instructions](../native-development.md#checking-resource-cleanup)
+describe what the fixtures measure.
+
+| Local folder under `ptb-native` | Result |
+|---|---|
+| `resourcesReference1797272310656` | Before cleanup, 50 additions with two child properties retained 102 handles. After shutdown priority was 9, ConserveVRAM was 256 and the default keyboard queue remained reserved. The explicit relay flush produced 58 log entries. |
+| `resourcesBaseline1797272248354` | Before cleanup, omitting the explicit relay flush produced 51 log entries. |
+| `resourcesSentinel1797272832414` | A forced constructor error after keyboard setup restored the queue and preferences. A failed window setup recovered. An unrelated PTB window survived shutdown. |
+| `resourcesSchematic1797272920558` | Intermediate build left one extra texture after closing a schematic movie. |
+| `resourcesDisplays1797272985020` | With the fix, PTB reported 82 handles in schematic mode and 50 in composite mode in each of three cycles, including the unrelated window. Only that window survived shutdown. A separate video stamp released its QR texture. |
+| `resourcesFinal1797273068673` | All 15 unit tests passed. The 120-frame run matched the previous timing schema and four state fields. PTB again reported sync failures on both windows. See `matlab.log`, `native/frames.csv`, `run/measurements.mat` and `deferred/measurements.mat`. |
+
+The three synthetic trials used a fixed sample vector including a missing
+value, a response and two events per trial. With an explicit flush the saved
+tracker retained all 58 rows, including SYNC and the six events with known
+timestamps. Without it the same 51 rows were saved before and after, missing
+the seven pending events. Both comparisons matched on log fields and order,
+list fixture, event registry and the four frame-state variables across 60
+rows and 40 timing columns. macOS renumbered the same internal keyboard
+from 16 to 14. The active device matched the discovered device each time.
+The tests did not compare absolute clocks.
+Reopening now avoids duplicate preparation and scaling messages in the setup
+log. No study or participant data were used.
+
 ## Historical external runs
 
 M1 Pro, MATLAB R2021a, PTB 3.0.18, U34E2M external monitor, Pixel 9 Pro at

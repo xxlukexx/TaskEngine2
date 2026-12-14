@@ -196,15 +196,18 @@ classdef tePresenter < handle
         prCameraResolutionX = 360
         prCameraResolutionY
 %         prCameraTextureTimestamp = nan
-        prOldSyncTest = 0
+        prInitialPreferences
+        prWindowPriority
+        prWindowVRAM
+        prKeyboardQueues = []
+        prSuppressingKeys = false
+        prPrepareOnOpen = {}
         prWindowLimitEnabled = false
         prWindowLimitSize = [10, 10]
-        prDrawPanePtr
         prWindowLimitOpen = false
         prWindowLimitBorderColour = [000, 000, 000]
         prFrameTime
         prAnimating = false
-        prPrevVerbosityFlag
         % layers
         prLayers
         prLayerCurrentZ = 1
@@ -490,18 +493,33 @@ classdef tePresenter < handle
             relayPath = fullfile(myPath, 'event_relays');
             addpath(relayPath);
  
-        % init PTB graphics
-        
-            % set verbosity to none (unless FullDebugOutput is set, 
-            % otherwise set it max). Store the current value in
-            % prPrevVerbosityFlag so we can restore it at shutdown. 
+            % PTB preferences belong to MATLAB and survive a presenter.
+            % Capture them once, before any setter can change them repeatedly.
+            prefs = {'Verbosity', 'TextRenderer', 'SkipSyncTests', ...
+                'VisualDebugLevel', 'ConserveVRAM'};
+            for k = 1:numel(prefs)
+                obj.prInitialPreferences.(prefs{k}) = Screen('Preference', prefs{k});
+            end
+            try
+                obj.initialiseRuntime(varargin{:})
+            catch err
+                obj.releaseRuntime
+                rethrow(err)
+            end
+        end
+    end
+
+    methods (Access = private)
+
+        function initialiseRuntime(obj, varargin)
+        % Configure PTB and prepare the presenter for a session.
+
             if obj.FullDebugOutput
                 flag_verbosity = 6;
             else
                 flag_verbosity = 0;
             end         
-            obj.prPrevVerbosityFlag  = Screen('Preference',...
-                'Verbosity', flag_verbosity);
+            Screen('Preference', 'Verbosity', flag_verbosity);
             % use PTB text plugin
             Screen('Preference','TextRenderer', 1);
             % init draw buffer
@@ -566,11 +584,17 @@ classdef tePresenter < handle
             
         end
         
+    end
+
+    methods
+
         function Shutdown(obj)
             % A previous shutdown may have left this handle invalid. A later
             % presenter could now own the PTB windows in this MATLAB process.
             if isvalid(obj)
                 teEcho('Task Engine shutting down...\n');
+                % Restore process state even if a device or session save fails.
+                restoreRuntime = onCleanup(@() obj.releaseRuntime());
 
                 % close stim
                 try
@@ -634,25 +658,7 @@ classdef tePresenter < handle
                 % delete lsl library
                 obj.LSL_Library = [];
 
-    %             clear obj.Stim
-    %             clear obj.Lists
-    %             clear obj.Log
-    %             clear obj.Tasks
-
-
-
-                % restore previous value of PTB sync tests
-                if ~isempty(obj.prOldSyncTest)
-                    Screen('Preference', 'SkipSyncTests', obj.prOldSyncTest);
-                end
-
-                % restore previous verbosity setting
-                if ~isempty(obj.prPrevVerbosityFlag)
-                    Screen('Preference', 'Verbosity',...
-                        obj.prPrevVerbosityFlag);
-                end
-                
-                Screen('CloseAll')
+                clear restoreRuntime
                 teEcho('Task Engine shut down.\n');
                 delete(obj)
             end
@@ -692,6 +698,7 @@ classdef tePresenter < handle
         
         % layers 
         function InitialiseLayers(obj)
+            obj.prLayerCurrentZ = 1;
             
 %             obj.prLayers = teCollection('hstruct');
             obj.prLayers = teLayers;
@@ -2368,6 +2375,7 @@ classdef tePresenter < handle
             qr = encode_qr(msg, [300, 300]) .* 255;
             % make texture
             tex_qr = Screen('MakeTexture', obj.prWindowPtr, qr);
+            releaseQR = onCleanup(@() Screen('Close', tex_qr));
             % compute dimensions
             cx = w / 2;
             cy = h / 2;
@@ -2717,7 +2725,24 @@ classdef tePresenter < handle
                 error('Cannot open a window until the MonitorSize property has been set.')
             end
             
-            % handle init for different PreviewDrawModes
+            % Restore the caller's window settings on close or failed setup.
+            obj.prWindowPriority = Priority;
+            obj.prWindowVRAM = Screen('Preference', 'ConserveVRAM');
+            try
+                obj.openPresentationWindows
+            catch err
+                % An error may occur after only one of the windows opened.
+                obj.releaseWindows
+                rethrow(err)
+            end
+        end
+    end
+
+    methods (Access = private)
+
+        function openPresentationWindows(obj)
+        % Open one main window, one draw pane and one preview.
+
             if obj.prDoComposite
                 % if compositing, we need to share OpenGL contexts across
                 % windows
@@ -2812,6 +2837,7 @@ classdef tePresenter < handle
             imgSplash = imread(obj.CONST_PATH_SPLASH);
             texSplash = Screen('MakeTexture', obj.prWindowPtr, imgSplash);
             Screen('DrawTexture', obj.prLayers('logo').ptr, texSplash);
+            Screen('Close', texSplash)
             obj.RefreshDisplay            
             
             % init calibration texture
@@ -2833,6 +2859,20 @@ classdef tePresenter < handle
             
             % prepare internal stim
             obj.prepareInternalStim;
+
+            % Recreate only previously prepared task media, after both windows
+            % exist. Internal stimuli have already been prepared above.
+            stimuli = obj.Stim.Items;
+            for k = 1:numel(obj.prPrepareOnOpen)
+                stim = obj.prPrepareOnOpen{k};
+                if isempty(stim) || ~isvalid(stim) || stim.Prepared, continue, end
+                % A task may have removed or reordered stimuli while closed.
+                if (k <= numel(stimuli) && stimuli{k} == stim) || ...
+                        ~isempty(obj.Stim.LookupIndex(stim))
+                    obj.PrepareStim(stim)
+                end
+            end
+            obj.prPrepareOnOpen = {};
             
             % set the background colour and draw it
             obj.prLayers('logo').drawOnWindow = false;
@@ -2845,6 +2885,10 @@ classdef tePresenter < handle
             
         end        
         
+    end
+
+    methods
+
         function CloseWindow(obj)
             % check window is open
             if ~obj.prWindowOpen
@@ -2854,23 +2898,9 @@ classdef tePresenter < handle
             if obj.prSessionStarted
                 error('Cannot close window whilst session is active.')
             end
-            % if draw pane is open, close it
-            if obj.prDrawPanePtr
-                obj.CloseDrawPane
-            end
-            % if preview open, close it
-            if obj.prPreviewWindowOpen 
-                obj.ClosePreview
-            end
-%             % close main window
-%             Screen('Close', obj.prWindowPtr)
-%             Screen('CloseAll')
-            obj.prWindowOpen = false;
-%             obj.prPreviewWindowOpen = false;
-           
-%             Screen('FinalizeMovie', obj.prCapturePtr);
+            obj.releaseWindows
         end
-        
+
         function ReopenWindow(obj)
             
             % check window is open
@@ -2878,15 +2908,15 @@ classdef tePresenter < handle
                 error('Window not open.')
             end
             
-            obj.CloseDrawPane
             obj.CloseWindow
             obj.OpenWindow
-            obj.OpenDrawPane
             obj.RefreshDisplay
-            
         end
-        
+
         function OpenDrawPane(obj)
+            if obj.prDrawPaneOpen
+                error('Draw pane already open.')
+            end
             % open offscreen window for drawing to. if window limits are
             % enabled, scale this accordingly
             obj.UpdateScaling
@@ -2911,15 +2941,8 @@ classdef tePresenter < handle
             % turn on alpha blending 
             Screen('BlendFunction', obj.ptr, obj.CONST_ALPHA_BLEND_FACTOR_SRC,...
                 obj.CONST_ALPHA_BLEND_FACTOR_DEST);             
-            % re-prepare any already-prepared stim
-            for s = 1:obj.Stim.Count
-                stim = obj.Stim.Items{s};
-                if stim.Prepared
-                    obj.PrepareStim(stim);
-                end
-            end
         end
-        
+
         function CloseDrawPane(obj)
             % check window is open
             if ~obj.prDrawPaneOpen
@@ -2930,18 +2953,17 @@ classdef tePresenter < handle
                 error('Cannot close draw pane whilst session is active.')
             end            
             % close offscreen window
-            Screen('Close', obj.prDrawPanePtr);
+            Screen('Close', obj.ptr);
             obj.prDrawPaneOpen = false;
             % erase drawing pointer 
             obj.ptr = [];
         end
         
         function ReopenDrawPane(obj)
-            obj.CloseDrawPane
-            obj.OpenDrawPane
-            obj.ReopenPreview
+            % The layers and preview depend on the new drawing dimensions.
+            obj.ReopenWindow
         end
-        
+
         function OpenPreview(obj)
             % check window is open
             if obj.prPreviewWindowOpen
@@ -3014,6 +3036,7 @@ classdef tePresenter < handle
                 % close preview window
                 Screen('Close', obj.prPreviewPtr)
                 obj.prPreviewWindowOpen = false;
+                obj.prPreviewPtr = [];
             catch ERR
                 warning(ERR.identifier,...
                     'Error whilst closing preview window:\n%s',...
@@ -3446,6 +3469,10 @@ classdef tePresenter < handle
                         Screen('Close', stim.TexturePtr)
                         stim.TexturePtr = nan;
                     end
+                    if stim.PreviewTexturePtr > 0
+                        Screen('Close', stim.PreviewTexturePtr)
+                        stim.PreviewTexturePtr = nan;
+                    end
                     % close movie
                     if stim.Prepared 
                         if stim.isMovie
@@ -3471,6 +3498,7 @@ classdef tePresenter < handle
             
         function ClearStim(obj)
             obj.Stim.Clear
+            obj.prPrepareOnOpen = {};
         end
         
         function StopAllStim(obj)
@@ -4942,13 +4970,14 @@ classdef tePresenter < handle
                     obj.Keyboards.Count, assignedName);
                 % repeatedly loop through keyboards until a keypress is
                 % detected
+                resumeInput = onCleanup(@() ListenChar(0));
                 ListenChar(2)
                 pressed = false;
                 while ~pressed
                     for k = 1:obj.Keyboards.Count
                         % create a queue for the current keyboard
                         dev = obj.Keyboards(k).idx;
-                        KbQueueCreate(dev);
+                        obj.createKeyboardQueue(dev)
                         KbQueueStart(dev);
                         WaitSecs(0.1);
                         pressed = KbQueueCheck(dev);
@@ -4956,7 +4985,7 @@ classdef tePresenter < handle
                         if pressed, break, end
                     end
                 end
-                ListenChar
+                clear resumeInput
                 keyboardName = obj.Keyboards.Keys{k};
             end
             % store assignment
@@ -4978,7 +5007,7 @@ classdef tePresenter < handle
                     assignedName)
             else
                 % start listening
-                KbQueueCreate(dev);
+                obj.createKeyboardQueue(dev)
                 KbQueueStart(dev);
                 obj.prActiveKeyboard = dev;
                 teEcho('Switched to the %s keyboard\n', assignedName);
@@ -6437,6 +6466,7 @@ classdef tePresenter < handle
             
             % optionally disable keyboard
             if obj.DisableKeyboardDuringSession
+                obj.prSuppressingKeys = true;
                 ListenChar(2);
             end
             
@@ -6473,9 +6503,9 @@ classdef tePresenter < handle
                 return
             end
             
-%             % flush buffers
-%             obj.FlushBuffer 
-            
+            % A failing recorder or relay must not leave input suppressed.
+            resumeInput = onCleanup(@() obj.resumeKeyboardInput());
+
             % end screen recording
             if obj.prCaptureStarted
                 obj.StopScreenRecording;
@@ -6499,7 +6529,7 @@ classdef tePresenter < handle
             end
             
             % re-enable keyboard
-            ListenChar;
+            clear resumeInput
             obj.Tracker.SessionEndTime = now;
             obj.prSessionStarted = false;
             if obj.EyeTracker.Valid
@@ -6818,12 +6848,10 @@ classdef tePresenter < handle
         
         function set.SkipSyncTests(obj, val)
             if val
-                obj.prOldSyncTest =...
-                    Screen('Preference', 'SkipSyncTests', 1);
+                Screen('Preference', 'SkipSyncTests', 1);
                 Screen('Preference','VisualDebugLevel', 0);
             else
                 Screen('Preference', 'SkipSyncTests', 0);
-                obj.prOldSyncTest = 0;
             end
             if obj.prWindowOpen 
                 obj.ReopenWindow
@@ -6865,7 +6893,7 @@ classdef tePresenter < handle
             obj.prMonitorSize = val;
             obj.UpdateScaling
             % if window limit open, reopen to get new size
-            if obj.prWindowLimitEnabled
+            if obj.prWindowLimitEnabled && obj.WindowOpen
                 obj.ReopenDrawPane
             end
         end
@@ -6906,9 +6934,6 @@ classdef tePresenter < handle
                 % if setting mono screen mode, preview must be in window
                 if ~obj.prPreviewInWindow && val
                     obj.prPreviewInWindow = true;
-                    if obj.WindowOpen
-                        obj.ReopenPreview
-                    end
                 end
                 obj.prMonoScreenMode = val;
                 obj.prWindowMode = 'monoscreenmode';
@@ -7024,7 +7049,7 @@ classdef tePresenter < handle
             end
             changed = val ~= obj.prPreviewMonitorNumber;
             obj.prPreviewMonitorNumber = val;
-            if changed, obj.ReopenPreview, end
+            if changed && obj.WindowOpen, obj.ReopenPreview, end
         end
         
         function val = get.PreviewMonitorNumber(obj)
@@ -8701,6 +8726,127 @@ classdef tePresenter < handle
         WindowHeightCm
     end
     
+    methods (Access = private)
+
+        function createKeyboardQueue(obj, dev)
+        % SwitchKeyboard and interactive assignment can use several devices.
+
+            KbQueueCreate(dev);
+            if ~ismember(dev, obj.prKeyboardQueues)
+                obj.prKeyboardQueues(end + 1) = dev;
+            end
+        end
+
+        function resumeKeyboardInput(obj)
+            if obj.prSuppressingKeys
+                ListenChar(0)
+                obj.prSuppressingKeys = false;
+            end
+        end
+
+        function releaseRuntime(obj)
+        % Only release queues we created. PTB preferences outlive the windows.
+
+            restorePrefs = onCleanup(@() obj.restorePreferences());
+            obj.resumeKeyboardInput
+            for dev = obj.prKeyboardQueues
+                try
+                    KbQueueRelease(dev)
+                catch err
+                    warning('tePresenter:KeyboardRelease', ...
+                        'Could not release keyboard %d. %s', dev, err.message)
+                end
+            end
+            obj.prKeyboardQueues = [];
+            obj.prActiveKeyboard = [];
+
+            if ~isempty(obj.prWindowPriority)
+                obj.releaseWindows
+            end
+        end
+
+        function restorePreferences(obj)
+            prefs = fieldnames(obj.prInitialPreferences);
+            for k = 1:numel(prefs)
+                Screen('Preference', prefs{k}, obj.prInitialPreferences.(prefs{k}));
+            end
+        end
+
+        function releaseWindows(obj)
+        % A window owns its textures. Keep the stimulus data for a possible
+        % reopen, but never pass a stale or empty pointer to Screen('Close').
+
+            restoreWindow = onCleanup(@() obj.restoreWindowSettings());
+            windows = Screen('Windows');
+            handles = [obj.ptr, obj.CurrentDrawing, obj.prCaptureTexturePtr];
+            if ~isempty(obj.prLayers)
+                layers = obj.prLayers.Items;
+                if ~isempty(layers)
+                    handles = [handles, layers{:, 1}];
+                end
+            end
+
+            % Close media independently of the PTB window count. Another
+            % onscreen window can keep the graphics context alive.
+            stimuli = obj.Stim.Items;
+            for k = 1:numel(stimuli)
+                stim = stimuli{k};
+                if ~stim.Prepared, continue, end
+                obj.prPrepareOnOpen{k} = stim;
+                handles = [handles, stim.TexturePtr, stim.PreviewTexturePtr]; %#ok<AGROW>
+                if stim.isMovie || stim.isSound
+                    if stim.isMovie
+                        media = stim.MoviePtr;
+                    else
+                        media = stim.SoundPtr;
+                    end
+                    if isfinite(media) && ismember(obj.prWindowPtr, windows)
+                        try
+                            Screen('CloseMovie', media);
+                        catch err
+                            warning('tePresenter:MediaRelease', ...
+                                'Could not close %s. %s', stim.Filename, err.message)
+                        end
+                    end
+                    if stim.Playing, stim.SetStopped, end
+                end
+                stim.SetClosed
+                stim.PreviewTexturePtr = nan;
+            end
+
+            % Closing the last onscreen window also frees PTB's context.
+            % Close offscreen resources first, then preview and main.
+            handles = intersect(handles, windows);
+            if ~isempty(handles), Screen('Close', handles); end
+            if ismember(obj.prPreviewPtr, windows)
+                Screen('Close', obj.prPreviewPtr);
+            end
+            if ismember(obj.prWindowPtr, windows)
+                Screen('Close', obj.prWindowPtr);
+            end
+            obj.ptr = [];
+            obj.CurrentDrawing = [];
+            obj.TaskLayerPtr = [];
+            obj.prLayers = [];
+            obj.prPreviewPtr = [];
+            obj.prWindowPtr = [];
+            obj.prCaptureTexturePtr = [];
+            obj.prDrawPaneOpen = false;
+            obj.prPreviewWindowOpen = false;
+            obj.prWindowOpen = false;
+            obj.ClearDrawBuffer
+            obj.prPTBBufferIdx = 1;
+        end
+
+        function restoreWindowSettings(obj)
+            Priority(obj.prWindowPriority);
+            Screen('Preference', 'ConserveVRAM', obj.prWindowVRAM);
+            obj.prWindowPriority = [];
+            obj.prWindowVRAM = [];
+        end
+
+    end
+
     methods (Hidden)
 
         function loadInternalStim(obj, type)

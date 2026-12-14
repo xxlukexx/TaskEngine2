@@ -56,14 +56,16 @@ if in doubt. Do not save a path containing multiple checkouts.
 
 ## Checking a change
 
-Run these six test files from the checkout root. The 14 tests cover frame
+Run these seven test files from the checkout root. The 15 tests cover frame
 timing, log indexing, file discovery, registry validation, trial construction
-and diagnostics. They do not require opening presentation windows.
+and diagnostics, including collection handle cleanup. They do not require
+opening presentation windows.
 
 ```matlab
 results = runtests({'tests/test_teFrameTiming.m', 'tests/test_teLogIndex.m', ...
     'tests/test_teFindFile.m', 'tests/test_teRegistryValidate.m', ...
-    'tests/test_teTrial.m', 'tests/test_teDiagnostics.m'});
+    'tests/test_teTrial.m', 'tests/test_teDiagnostics.m', ...
+    'tests/test_teCollectionResources.m'});
 assert(all([results.Passed]))
 ```
 
@@ -89,6 +91,48 @@ order in regression tests. A prior `Screen('CloseAll')` would hide leaks.
 
 PTB may report synchronization failure in windowed mode. A pass does not
 establish physical stimulus timing. For a separate monitor, see the [preview timing protocol](../tests/preview_timing.md).
+
+## Checking resource cleanup
+
+Use a fresh R2026a desktop on the same single-panel Mac. Run
+`startTaskEngineDev` first. The [window test](../tests/manual_resource_lifecycle.m)
+deliberately fails after creating the layers, retries and exercises three
+opening cycles with an image, a movie and a sound prepared. It keeps another
+PTB window open to expose leaks that closing the last window can hide.
+The test checks the laptop's default keyboard queue. Disconnect additional
+keyboards before running it.
+
+```matlab
+addpath('tests')
+manual_resource_lifecycle('composite')
+manual_resource_lifecycle('schematic')
+```
+
+To check output, run [the synthetic session](../tests/manual_resource_session.m)
+on each revision, using a fresh folder each time. Keep the same checkout path,
+assets and keyboard configuration. The tracker filename in `measurements.mat`
+is absolute. Leave each tracker in place until the comparison is complete.
+
+```matlab
+folder = tempname;
+manual_resource_session(folder)
+% After recording both folders on the same Mac
+compare_resource_sessions(beforeFolder, afterFolder)
+```
+
+The [comparison](../tests/compare_resource_sessions.m) checks the saved
+trial payloads, log order and fields, fixed event times, list fixture, event
+registry, timing column order and four frame-state variables. Session clocks,
+GUIDs, paths and measured durations vary. The log includes media paths, so the
+same path matters. The fixture has three synthetic trials and an empty list.
+It exercises neither a full study nor eye-tracker acquisition.
+
+**Deferred event caveat.** The fixture explicitly flushes its log relay before
+`EndSession`. Passing `false` as the second argument runs the same fixture
+without that step. In this short session, `FlushBuffer` copies the log to the
+tracker before the relay adds its seven pending entries. Those entries are
+absent from the saved tracker on both tested revisions. Treat this separately
+when reviewing event persistence. See the [run records](evidence/README.md#native-internal-runs).
 
 ## Keeping changes separate
 

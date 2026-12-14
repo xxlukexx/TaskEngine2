@@ -40,8 +40,14 @@ TE banner still says 0.91 Beta. The branch name describes work towards v1.
 - **Native internal test.** R2026a and self-built ARM64 PTB 3.0.22.4 ran TE,
   read the keyboard, logged 120 image frames and 120 preview requests and
   shut down successfully. The [startup and shutdown checks](native-development.md#checking-a-change)
-  and all 14 unit tests passed. PTB reported sync failures on both windows.
+  and all 15 unit tests passed. PTB reported sync failures on both windows.
   No external or optical measurement was made on this stack.
+- **Resource checks.** Both preview modes passed repeated window setup and
+  shutdown with other PTB resources open. See the [synthetic session checks](native-development.md#checking-resource-cleanup)
+  before changing data handling. A short session without an explicit relay
+  flush saved no deferred event rows on either revision. Investigate the
+  order of operations in `FlushBuffer` separately before claiming event
+  completeness.
 
 ## Next experiment
 

@@ -6,6 +6,26 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Presenter resources and reopening windows
+
+- Closing a draw pane releases its actual offscreen window. Reopening the
+  display builds the main window, preview and layers once and restores prepared
+  media. TE releases its own windows, movie preview frames, splash and video
+  stamp textures. Other open PTB windows survive shutdown.
+- Closing the display restores priority and graphics memory settings. Shutdown
+  releases TE keyboard queues, ends TE keyboard suppression and restores the
+  original PTB preferences. Failed setup also unwinds acquired resources.
+  Collection updates discard retired dynamic property handles.
+- [Mac checks](docs/native-development.md#checking-resource-cleanup) covered
+  failed setup, repeated opens, both preview modes and 15 unit tests. The
+  synthetic session preserved trial payloads, event order and fixed times,
+  timing columns and frame states. Reopening can produce fewer redundant
+  setup log entries. No acquisition, event dispatch or save format changed.
+- The [comparison](docs/evidence/README.md#native-internal-runs) also exposed
+  a pre-existing deferred log issue. Seven pending events were absent from
+  the short saved session on both revisions without an explicit relay flush.
+  This change leaves that behaviour in place. Full studies remain untested.
+
 ### 2026-12-14 — Presenter startup, repeated shutdown and diagnostics
 
 - The presenter releases its splash screen on normal return or constructor
