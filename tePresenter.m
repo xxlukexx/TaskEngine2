@@ -59,6 +59,12 @@ classdef tePresenter < handle
         DrawGazeOffscreenMessage = true
         DrawTimingOnPreview = true
         DrawPreviewOnMainWindow = false
+        % Only the operator's preview can sacrifice synchronisation.
+        % 'queued' requests retrace without waiting, 'immediate' allows
+        % tearing, 'blocking' collects both displays' flip timestamps.
+        PreviewFlipMode (1,:) char {mustBeMember(PreviewFlipMode, ...
+            {'blocking', 'queued', 'immediate'})} = 'immediate'
+        PreviewMaxFPS (1,1) double {mustBePositive} = Inf
         EnableFastDrawBuffer = true
         % messaging
         ExitTrialNow = false
@@ -251,7 +257,8 @@ classdef tePresenter < handle
         % timing
         prTimingBuffer
         prTimingIdx
-        prFrame = 0
+        prFirstTimingFrame = true
+        prLastPreviewRequest = -Inf
         % task
         prCurrentTask 
         prCurrentTrial
@@ -303,7 +310,16 @@ classdef tePresenter < handle
         CONST_TIMING_VARIABLES = {'Onset', 'Draw', 'CaptureScreen',...
             'Stimuli', 'Housekeeping', 'KB', 'Eyetracker', 'Preview',...
             'FlipOnset', 'StimOnset', 'FlipOffset', 'FrameTime',...
-            'Beampos', 'Missed'};
+            'Beampos', 'Missed',...
+            'EntrySecs', 'DrawStartSecs', 'CompositeStartSecs',...
+            'SubmitSecs', 'SubmittedSecs', 'PreviewStartSecs',...
+            'PreviewCompositeSecs', 'PreviewSubmitSecs', 'PreviewSubmittedSecs',...
+            'MainReturnedSecs', 'PreviewWaitSecs', 'PreviewReturnedSecs',...
+            'FinishedSecs', 'VBLSecs', 'StimSecs', 'FlipEndSecs',...
+            'PreviewVBLSecs', 'PreviewStimSecs', 'PreviewFlipEndSecs',...
+            'PreviewMissed', 'PreviewBeampos', 'FirstInBlock',...
+            'MainWaitSecs', 'PreviewSyncLevel',...
+            'BufferedStimuli', 'LightPatchWhite'};
         % paths
         CONST_PATH_ICONS        =...
             fullfile(fileparts(which('tePresenter')), 'assets', 'icons')
@@ -1016,16 +1032,41 @@ classdef tePresenter < handle
                 error('Window must be open.')
             end
             
+            % Keep the two displays on the same monotonic PTB clock. These
+            % are CPU call boundaries, not measurements of GPU execution.
+            entry = GetSecs;
+
             % housekeeping
-            
+
                 % check for input flags
                 doKeyUpdate = ~ismember('noKeyUpdate', varargin);
                 doCalibPointUpdate = ~ismember('noCalibPointUpdate', varargin);
                 goFast = ismember('gofast', lower(varargin));
 
+                % Outside animation, always show single updates such as
+                % prompts. During animation drop the whole preview update
+                % if it is too early, without delaying the main display.
+                previewDue = ~obj.prAnimating || obj.prFirstTimingFrame || ...
+                    entry - obj.prLastPreviewRequest >= 1 / obj.PreviewMaxFPS;
+                flipPreview = previewDue && ~ismember('noPreviewFlip', varargin);
+                previewSyncLevel = nan;
+                drawPreview = flipPreview && ~goFast && ...
+                    ~ismember('noPreviewDraw', varargin);
+
                 % record onset of frame
                 tm = nan(1, length(obj.CONST_TIMING_VARIABLES));
-                tm(1) = teGetSecs * 1000;
+                previewStart = nan;
+                previewComposite = nan;
+                previewSubmit = nan;
+                previewSubmitted = nan;
+                previewWait = nan;
+                previewReturned = nan;
+                previewVBL = nan;
+                previewStim = nan;
+                previewEnd = nan;
+                previewMissed = nan;
+                previewBeampos = nan;
+                tm(1) = teGetSecs(entry) * 1000;
 
                 % check for in-progress async flip
                 Screen('AsyncFlipEnd', obj.prWindowPtr);
@@ -1039,10 +1080,18 @@ classdef tePresenter < handle
             
             % draw buffer and flip screen
             
+                % Save the state actually sent to Draw, after the patch
+                % timeout check but before clearing the stimulus buffer.
+                bufferedStimuli = obj.prDrawBufferIdx - 1;
+                lightPatchWhite = obj.LightPatchStatus;
+                drawStart = GetSecs;
                 obj.Draw
+                compositeStart = GetSecs;
                 obj.CompositeMainWindow
-                tm(2) = teGetSecs * 1000;
-                Screen('AsyncFlipBegin', obj.prWindowPtr, 0, [], 0);     
+                submit = GetSecs;
+                tm(2) = tm(1) + (submit - entry) * 1000;
+                Screen('AsyncFlipBegin', obj.prWindowPtr, 0, [], 0);
+                submitted = GetSecs;
             
             % capture screen
             
@@ -1076,23 +1125,53 @@ classdef tePresenter < handle
             
             % draw preview
             
-                if ~goFast
+                if drawPreview
+
+                    previewStart = GetSecs;
                     obj.UpdatePreview
+                    previewComposite = GetSecs;
                     obj.CompositePreviewWindow
+
                 end
-                Screen('AsyncFlipBegin', obj.prPreviewPtr, 0, [], 0); 
-%                 Screen('Flip', obj.prPreviewPtr);
-                tm(8) =  teGetSecs * 1000;  
-                
-            % housekeeping  
 
-                % wait for flip end
-                [tm(9), tm(10), tm(11), tm(12), tm(13)] = Screen('AsyncFlipEnd',...
-                    obj.prWindowPtr);
+                if flipPreview
 
-                % convert flip timestamps to posix
-                flipTimeLocal = tm(9);
-                tm(9:13) = teGetSecs(tm(9:13));
+                    previewSubmit = GetSecs;
+                    switch obj.PreviewFlipMode
+
+                        case 'blocking'
+                            previewSyncLevel = 0;
+                            Screen('AsyncFlipBegin', obj.prPreviewPtr, 0, [], 0);
+
+                        case 'queued'
+                            previewSyncLevel = 1;
+
+                        case 'immediate'
+                            previewSyncLevel = 2;
+
+                    end
+
+                    % Never leave a preview AsyncFlip pending across frames.
+                    % PTB's non-waiting Flip modes have no usable onset
+                    % timestamp. Log the call duration and leave onset NaN.
+                    if previewSyncLevel > 0
+                        Screen('Flip', obj.prPreviewPtr, 0, 0, previewSyncLevel);
+                    end
+                    previewSubmitted = GetSecs;
+                    obj.prLastPreviewRequest = entry;
+
+                end
+                tm(8) = teGetSecs * 1000;
+
+            % PTB returns three timestamps followed by signed deadline
+            % error (seconds) and beam position. Only convert timestamps.
+
+                mainWait = GetSecs;
+                [vbl, stimOnset, flipEnd, tm(14), tm(13)] = ...
+                    Screen('AsyncFlipEnd', obj.prWindowPtr);
+                mainReturned = GetSecs;
+                flipTimeLocal = vbl;
+                tm(9:11) = teGetSecs([vbl, stimOnset, flipEnd]);
                 flipTime = tm(9);
 
                 % give timestamps to stim in the draw buffer
@@ -1116,34 +1195,16 @@ classdef tePresenter < handle
                     obj.prDrawBufferIdx = 1;
                 end                    
             
-            % store timing
-            
-                if obj.prAnimating 
-                    % convert flip timestamps from s to ms
-                    tm(9:11) = tm(9:11) * 1000;
-                    % calciulate frametime
-                    if obj.prTimingIdx > 1
-                        lastFlipTime = obj.prTimingBuffer(obj.prTimingIdx - 1, 10);
-                        tm(12) = tm(10) - lastFlipTime;
-                    else
-                        tm(12) = nan;
-                    end
-                    % store
-                    obj.prTimingBuffer(obj.prTimingIdx, :) = tm;
-                    obj.prTimingIdx = obj.prTimingIdx + 1;
-                    curSize = size(obj.prTimingBuffer, 1);
-                    if obj.prTimingIdx > curSize
-                        newSize = curSize + obj.CONST_DEF_BUFFER_SIZE;
-                        obj.prTimingBuffer(newSize, 1) = nan;
-                        obj.AddLog(...
-                            'source', 'presenter', 'topic', 'buffering', 'data',...
-                            sprintf('Buffer Timing increased to %d', newSize));
-                    end
-                    obj.prFrame = obj.prFrame + 1;
-                end
-            
-            % wait for preview flip end
-            Screen('AsyncFlipEnd', obj.prPreviewPtr);
+            % A slow preview can delay submission of the NEXT frame.
+            % Keep the wait and its outcome on the row that incurred it.
+            if previewSyncLevel == 0
+
+                previewWait = GetSecs;
+                [previewVBL, previewStim, previewEnd, previewMissed, previewBeampos] = ...
+                    Screen('AsyncFlipEnd', obj.prPreviewPtr);
+                previewReturned = GetSecs;
+
+            end
             if obj.prDoSchematic
 %                 Screen('FillRect', obj.prPreviewPtr);
                 obj.ClearLayer('preview')
@@ -1166,10 +1227,42 @@ classdef tePresenter < handle
                 end    
                 
                 % clear drawing pane
-                Screen('FillRect', obj.ptr, obj.prBackColour);     
-                
+                Screen('FillRect', obj.ptr, obj.prBackColour);
+                finished = GetSecs;
+
+            % Keep the original table layout for existing experiments.
+            % A pause between animations is not a dropped frame.
+            if obj.prAnimating
+
+                tm(9:11) = tm(9:11) * 1000;
+                firstInBlock = obj.prFirstTimingFrame || obj.prTimingIdx == 1;
+                if ~firstInBlock
+
+                    lastStim = obj.prTimingBuffer(obj.prTimingIdx - 1, 29);
+                    tm(12) = (stimOnset - lastStim) * 1000;
+
+                end
+                obj.prFirstTimingFrame = false;
+                tm(15:end) = [entry, drawStart, compositeStart, submit,...
+                    submitted, previewStart, previewComposite, previewSubmit,...
+                    previewSubmitted, mainReturned, previewWait, previewReturned,...
+                    finished, vbl, stimOnset, flipEnd, previewVBL, previewStim,...
+                    previewEnd, previewMissed, previewBeampos, firstInBlock,...
+                    mainWait, previewSyncLevel, bufferedStimuli, lightPatchWhite];
+                obj.prTimingBuffer(obj.prTimingIdx, :) = tm;
+                obj.prTimingIdx = obj.prTimingIdx + 1;
+                curSize = size(obj.prTimingBuffer, 1);
+                if obj.prTimingIdx > curSize
+                    newSize = curSize + obj.CONST_DEF_BUFFER_SIZE;
+                    obj.prTimingBuffer(newSize, 1) = nan;
+                    obj.AddLog(...
+                        'source', 'presenter', 'topic', 'buffering', 'data',...
+                        sprintf('Buffer Timing increased to %d', newSize));
+                end
+            end
+
         end
-        
+
         function Draw(obj)
             
         % stimulus drawing
@@ -1750,8 +1843,8 @@ classdef tePresenter < handle
                 % draw timing graph
                 numFramesBack = 120;                 
                 % get number of frames
-                f2 = obj.prFrame - 1;
-                f1 = obj.prFrame - numFramesBack;
+                f2 = obj.prTimingIdx - 1;
+                f1 = obj.prTimingIdx - numFramesBack;
                 % correct if out of bounds
                 if f2 < 1, f2 = 1; end              
                 if f1 < 1, f1 = 1; end
@@ -1762,6 +1855,11 @@ classdef tePresenter < handle
                 % get data
                 ft = obj.prTimingBuffer(f1:f2, 12)';
                 x = (0:numFramesNeeded - 1) / numFramesNeeded;
+                valid = isfinite(ft);
+                ft = ft(valid);
+                x = x(valid);
+                numFramesNeeded = numel(ft);
+                if isempty(ft), return, end
                 % scale data to graph
                 gw = w_timing - yax_w_tg;
                 gh = h_timing;
@@ -1773,7 +1871,7 @@ classdef tePresenter < handle
                 delta = ft - tar_ft;
                 delta(delta < 0) = 0;
                 colProp = 1 - (delta / tar_ft);
-                colProp(colProp > 1) = 1;
+                colProp = max(0, min(1, colProp));
                 cols = [repmat(200, 1, numFramesNeeded); colProp * 200; colProp * 200];             
                 % draw target line
                 targY = gh * (tar_ft / max(ft_range));
@@ -7011,32 +7109,34 @@ classdef tePresenter < handle
                 else
 %                     obj.Echo('Animation stopped.\n')
                 end
+                if val && ~obj.prAnimating
+
+                    obj.prFirstTimingFrame = true;
+
+                end
                 obj.prAnimating = val;
             end
         end
         
         function val = get.Animating(obj)
             val = obj.prAnimating;
-            if val, pres.FlushBuffers; end
         end
         
         function val = get.TimingData(obj)
+            % Onset and FlipOffset are absolute TE milliseconds. Draw to
+            % StimOnset are offsets from Onset in ms. FrameTime is the
+            % interval between main stimulus onsets in ms. Both Missed
+            % fields are raw PTB seconds, both beam positions are scanlines.
+            % Fields ending in Secs are absolute GetSecs timestamps.
+            % PreviewSyncLevel is PTB dontsync (0, 1 or 2), NaN if skipped.
             if obj.prTimingIdx == 1
                 val = [];
             else
                 dat = obj.prTimingBuffer(1:obj.prTimingIdx - 1, :);
-               dat(:, 2:10) = dat(:, 2:10) - dat(:, 1);
+                dat(:, 2:10) = dat(:, 2:10) - dat(:, 1);
                 val = array2table(dat, 'variablenames',...
                     obj.CONST_TIMING_VARIABLES);
             end
-%             % return timing data, but only up to current frame (to avoid
-%             % loads of blank entries that have been preallocated in the
-%             % private property, but not yet filled with data)
-%             fnames = fieldnames(obj.prTiming);
-%             for f = 1:length(fnames)
-%                 val.(fnames{f}) =...
-%                     obj.prTiming.(fnames{f})(:, 1:obj.prFrame);
-%             end
         end
         
         function val = get.PTBWindowPtr(obj)
@@ -8096,7 +8196,7 @@ classdef tePresenter < handle
             % get max frametime
             ft_max = ceil(max(tab.FrameTime));
             % get missed frame idx
-            missed = tab.Missed >= 0;
+            missed = tab.Missed > 0;
             % get late frames
             late = tab.FrameTime - (obj.TargetFrameTime * 1000) > 1;
             % scatter/hist subplots
