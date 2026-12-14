@@ -6582,18 +6582,18 @@ classdef tePresenter < handle
                 end
             end
             
+            % Drain relay buffers before taking the log snapshot to save.
+            for er = 1:obj.EventRelays.Count
+                relay = obj.EventRelays.Items{er};
+                relay.Flush;
+            end
+
             % update tracker
             obj.Tracker.Log = obj.Log;
             obj.Tracker.Lists = obj.Lists;
             obj.Tracker.LastUpdate = now;
             obj.Tracker.RegisteredEvents = obj.Events;
-            
-            % flush event relays
-            for er = 1:obj.EventRelays.Count
-                relay = obj.EventRelays.Items(er);
-                relay.Flush
-            end
-            
+
             % save using the fast method - note this will save a serialised
             % copy of the teTracker instance, for about a 10x speed
             % advantage. When the session is ended, this will be

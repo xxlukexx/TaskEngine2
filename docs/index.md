@@ -44,10 +44,11 @@ TE banner still says 0.91 Beta. The branch name describes work towards v1.
   No external or optical measurement was made on this stack.
 - **Resource checks.** Both preview modes passed repeated window setup and
   shutdown with other PTB resources open. See the [synthetic session checks](native-development.md#checking-resource-cleanup)
-  before changing data handling. A short session without an explicit relay
-  flush saved no deferred event rows on either revision. Investigate the
-  order of operations in `FlushBuffer` separately before claiming event
-  completeness.
+  before changing data handling.
+- **Event persistence.** The GEN2020 flush ordering fix recovered seven
+  pending rows in the [deferred session test](evidence/README.md#deferred-event-checks).
+  A saved log can include events after `session_offset`. Use the event
+  timestamps. Historical files have not been repaired.
 
 ## Next experiment
 

@@ -127,12 +127,26 @@ GUIDs, paths and measured durations vary. The log includes media paths, so the
 same path matters. The fixture has three synthetic trials and an empty list.
 It exercises neither a full study nor eye-tracker acquisition.
 
-**Deferred event caveat.** The fixture explicitly flushes its log relay before
-`EndSession`. Passing `false` as the second argument runs the same fixture
-without that step. In this short session, `FlushBuffer` copies the log to the
-tracker before the relay adds its seven pending entries. Those entries are
-absent from the saved tracker on both tested revisions. Treat this separately
-when reviewing event persistence. See the [run records](evidence/README.md#native-internal-runs).
+## Checking deferred events
+
+After `startTaskEngineDev`, use the same internal display setup as above.
+
+```matlab
+manual_event_flush(tempname)
+manual_resource_session(tempname, false)
+```
+
+[The fast-save test](../tests/manual_event_flush.m) reloads the serialised
+tracker after the first event, an empty repeat flush and a second event.
+The second test leaves all seven events pending until `EndSession` and
+compares the saved tracker to the presenter's final log. Passing `true`
+(the original fixture default) drains the log relay separately first.
+
+With automatic flushing, pending rows are appended after `session_offset`.
+Use their timestamps for event timing. Do not assume the last log row is
+the end of the session. Compare like modes with `compare_resource_sessions`
+because it checks exact row order. The old deferred run lacks seven rows.
+See [before and after results](evidence/README.md#deferred-event-checks).
 
 ## Keeping changes separate
 

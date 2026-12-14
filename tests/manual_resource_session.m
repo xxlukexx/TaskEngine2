@@ -44,9 +44,10 @@ function manual_resource_session(folder, flushRelay)
     pres.Animating = false;
     frames = pres.TimingData;
     trackerFile = pres.Tracker.Path_Tracker;
-    % Flush the deferred log relay before EndSession copies the log to disk.
+    % Keep the explicit flush as a reference for earlier TE revisions.
     if flushRelay, pres.EventRelays('log').Flush(), end
     pres.EndSession
+    finalLog = pres.Log;
     pres.Shutdown
     assert(isempty(Screen('Windows')))
     assert(~KbQueueReserve(3, 2, keyboard))
@@ -56,8 +57,15 @@ function manual_resource_session(folder, flushRelay)
     tracker = saved.tracker;
     fprintf('TRACKER %s, %d rows, %d frames\n', class(tracker), numel(tracker.Log), height(frames))
     assert(nnz(cellfun(@(e) strcmp(e.topic,'trial_log_data'), tracker.Log)) == 3)
-    if flushRelay
-        assert(nnz(cellfun(@(e) strcmp(e.topic,'event'), tracker.Log)) == 7)
+    assert(isequaln(tracker.Log, finalLog))
+    isEvent = cellfun(@(row) strcmp(row.topic, 'event'), tracker.Log);
+    events = tracker.Log(isEvent);
+    assert(numel(events) == 7 && strcmp(events{1}.data, 'SYNC'))
+    for trial = 1:3
+        onset = events{2 * trial};
+        offset = events{2 * trial + 1};
+        assert(strcmp(onset.data, 'GC_FIXATION_ONSET') && onset.timestamp == 100 + trial)
+        assert(strcmp(offset.data, 'GC_FIXATION_OFFSET') && offset.timestamp == 200 + trial)
     end
     save(fullfile(folder,'measurements.mat'), 'trackerFile', 'frames')
     writetable(frames, fullfile(folder,'frames.csv'))

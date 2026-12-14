@@ -6,6 +6,18 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Save pending relay events in the current tracker
+
+- Ported the GEN2020 lab fix to `tePresenter.FlushBuffer`. Relays now append
+  pending rows before TE copies the log to the tracker. This applies to
+  checkpoints and the final save. Existing data files are unchanged.
+- Affected saves gain the previously omitted rows. At session end they can
+  follow `session_offset` in storage order. Event timestamps, dispatch and
+  file formats are unchanged.
+- [Native tests](docs/evidence/README.md#deferred-event-checks) reproduced the
+  old failure, checked repeated saves for duplicates and recovered all seven
+  missing events. All 15 unit tests and the 120-frame rendering check passed.
+
 ### 2026-12-14 — Presenter resources and reopening windows
 
 - Closing a draw pane releases its actual offscreen window. Reopening the

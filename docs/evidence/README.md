@@ -66,6 +66,27 @@ The tests did not compare absolute clocks.
 Reopening now avoids duplicate preparation and scaling messages in the setup
 log. No study or participant data were used.
 
+### Deferred event checks
+
+The source was the GEN2020 lab working copy of `tePresenter.m`, not the
+older `8cbb267` commit in that checkout. Only the `FlushBuffer` change was
+ported. [Reproduction steps](../native-development.md#checking-deferred-events)
+use the same native Mac setup as the resource checks.
+
+- `resourcesFlushBefore1797273969563` on `00d8d16` had six presenter rows
+  but five on disk. The first event was missing from the fast save.
+- `resourcesFlushAfter1797274033578` retained one, one and two events
+  on successive fast saves. The reloaded log matched the presenter each time.
+  The 15 unit tests and 120-frame rendering check passed. PTB sync warnings
+  remain and no physical timing or EEG delivery was measured.
+- Compared with `resourcesFinal1797273068673/deferred`, the new deferred
+  session preserved the 51 original rows in order and appended SYNC and six
+  fixation events after `session_offset`. Their payloads and six fixed times
+  matched the explicit flush. Run clocks and device indices can vary.
+  The explicit flush comparison matched all 58 rows, the list fixture,
+  registered events, 40 timing columns and four frame-state variables.
+  These synthetic trials did not exercise real task GUID assignment.
+
 ## Historical external runs
 
 M1 Pro, MATLAB R2021a, PTB 3.0.18, U34E2M external monitor, Pixel 9 Pro at
