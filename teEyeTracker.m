@@ -702,7 +702,7 @@ classdef teEyeTracker < handle
             obj.UpdateGaze;
             aoi = obj.AOIs(event.Data);
             if aoi.ResetOnsetWhenAddedToEyeTracker
-                aoi.Reset;  
+                aoi.Reset(aoi.Active);
             end
             gaze = obj.GetGaze;
             aoi.ReceiveGaze(gaze);

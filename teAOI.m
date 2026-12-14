@@ -67,7 +67,7 @@ classdef teAOI < handle
         prTime
         prTimeLeft
         prTimeRight
-        prInstantHasGaze 
+        prDwellStart = NaN
         prEarliestTimestamp = inf
         prLatestTimestamp = -inf
         % active/onsets/offsets
@@ -246,7 +246,18 @@ classdef teAOI < handle
             
             % store instaneous value for whether the AOI has gaze. Speeds
             % up hit detection. 
-            obj.prInstantHasGaze = in(end);
+            % Online dwell uses the last uninterrupted run in this activation.
+            % Keep historical membership in the buffer even for earlier samples.
+            inside = (in_l & valid_l == 1) | (in_r & valid_r == 1);
+            eligible = inside & activeFlags & gaze(:, 1) >= obj.Onset;
+            lastBreak = find(~eligible, 1, 'last');
+            if ~obj.Active || ~eligible(end)
+                obj.prDwellStart = NaN;
+            elseif ~isempty(lastBreak)
+                obj.prDwellStart = gaze(lastBreak + 1, 1);
+            elseif isnan(obj.prDwellStart)
+                obj.prDwellStart = gaze(1, 1);
+            end
             
             obj.prIdx = s2 + 1;
             
@@ -351,29 +362,33 @@ classdef teAOI < handle
         
         function [has_int, entryTime_int, duration_int, has_raw,...
                 entryTime_raw, duration_raw] = HasGaze(obj, from, to)
-            % if no gaze data, return
-            if obj.prIdx == 1
-                has_int = false;
+            % The online decision uses sample times, including when a batch
+            % spans several frames. A missing or outside sample restarts dwell.
+            has_int = false;
+            has_raw = false;
+            entryTime_int = NaN;
+            entryTime_raw = NaN;
+            duration_int = NaN;
+            duration_raw = NaN;
+            if obj.prIdx == 1 || ~obj.Active
                 return
             end
-            % if not active, can't have gaze
-            if ~obj.Active
-                has_int = false;
-                return
-            end
-            % if no from and to times specified, we're being asked whether
-            % the AOI has gaze right now. This instantaneous value is
-            % stored during the ReceiveGaze method, so we can short circuit
-            % everything else and just return this
-            if nargin == 1 && nargout == 1
-                has_int = obj.prInstantHasGaze;
-                return
-            end
-                
-            % check input args
             if nargin == 1
-                from = [];
+                if isfinite(obj.prDwellStart)
+                    elapsed = obj.prLatestTimestamp - obj.prDwellStart;
+                    has_int = obj.prLatestTimestamp >= obj.prDwellStart + obj.TriggerTolerance;
+                    has_raw = has_int;
+                    if has_int
+                        entryTime_int = obj.prDwellStart;
+                        entryTime_raw = obj.prDwellStart;
+                        duration_int = elapsed;
+                        duration_raw = elapsed;
+                    end
+                end
+                return
             end
+
+            % check input args
             if nargin <= 2
                 to = [];
             end
@@ -590,11 +605,28 @@ classdef teAOI < handle
 
         end
         
-        function Reset(obj)
-        % resets the on/offsets to nan, essentially making the AOI like
-        % new. Also cycles the .Active flag to create a new onset at the
-        % current point in time
-        
+        function Reset(obj, startActive)
+        % A fresh AOI normally starts active. Registration preserves a
+        % task's explicit choice to wait for a later stimulus onset.
+            if nargin < 2, startActive = true; end
+            obj.prIdx = 1;
+            obj.prDwellStart = NaN;
+            obj.prLatestTimestamp = -inf;
+            obj.prEarliestTimestamp = inf;
+            obj.prTotalIn = 0;
+            obj.prTotalInLeft = 0;
+            obj.prTotalInRight = 0;
+            obj.prTotalValid = 0;
+            obj.prTotalValidLeft = 0;
+            obj.prTotalValidRight = 0;
+            obj.prPropLeft = 0;
+            obj.prPropRight = 0;
+            obj.prPropValidLeft = 0;
+            obj.prPropValidRight = 0;
+            obj.prTime = 0;
+            obj.prTimeLeft = 0;
+            obj.prTimeRight = 0;
+            obj.prMetricsDirty = true;
             obj.prBuffer            = nan(obj.CONST_DEF_BUFFER_SIZE,...
                                         length(obj.CONST_BUFFER_COL_HEADINGS));
             obj.prTotalSamples      = 0;
@@ -604,9 +636,11 @@ classdef teAOI < handle
             % set Active
             obj.prOnsets            = nan(obj.CONST_DEF_ACTIVE_BUFFER_SIZE, 1);
             obj.prOffsets           = nan(obj.CONST_DEF_ACTIVE_BUFFER_SIZE, 1);
-            obj.prActive            = true;
-            obj.prOnsets(1)         = teGetSecs;
-            obj.prOffsets(1)        = inf;
+            obj.prActive = startActive;
+            if startActive
+                obj.prOnsets(1) = teGetSecs;
+                obj.prOffsets(1) = inf;
+            end
             obj.prActiveIdx         = 2;
             
         end
@@ -642,48 +676,33 @@ classdef teAOI < handle
             if ~islogical(val)
                 error('Active must be logical (true/false).')
             end
-            % has active state changes?
-            changed = val ~= obj.prActive;
-            if changed
-                if val
-                    % change from inactive to active - add new onset/offset
-                    % and update active buffer idx
-                    obj.prOnsets(obj.prActiveIdx) = teGetSecs;
-                    obj.prOffsets(obj.prActiveIdx) = inf;
-                    obj.prActiveIdx = obj.prActiveIdx + 1;
-                elseif ~val
-                    % change from active to inactive. If no gaze data is in
-                    % the buffer, then we are setting the AOI to a starting
-                    % state of inactive, otherwise we are setting a new
-                    % onset/offset pair to indicate the AOI WAS active but
-                    % now is not
-                    if obj.prIdx == 1
-                        % no gaze data, AOI was never active
-                        obj.prOnsets(1) = nan;
-                        obj.prOffsets(1) = nan;
-                    else
-                        % was active, now is not - new pair needed
-                        obj.prOffsets(obj.prActiveIdx) = teGetSecs;                    
-                        obj.prActiveIdx = obj.prActiveIdx + 1;
-                    end
+            if val == obj.prActive, return, end
+            obj.prDwellStart = NaN;
+            if val
+                obj.prOnsets(obj.prActiveIdx) = teGetSecs;
+                obj.prOffsets(obj.prActiveIdx) = inf;
+                obj.prActiveIdx = obj.prActiveIdx + 1;
+            else
+                % The index points to the next free pair. Close the open one.
+                current = obj.prActiveIdx - 1;
+                if obj.prIdx == 1
+                    obj.prOnsets(current) = NaN;
+                    obj.prOffsets(current) = NaN;
+                else
+                    obj.prOffsets(current) = teGetSecs;
                 end
-                obj.prActive = val;
-                % calculate active flags for entire buffer
-                activeFlags = obj.CalculateActiveFlags(...
-                    obj.prBuffer(1:obj.prIdx - 1, 8));
-                % if any flags are returned (i.e. buffer is not empty),
-                % store them in the buffer's active column
-                if ~isempty(activeFlags)
-                    obj.prBuffer(1:obj.prIdx - 1, 8) = activeFlags;
-                end
-                % need recalc on metrics
-                obj.prMetricsDirty = true;                
             end
+            obj.prActive = val;
+            rows = 1:obj.prIdx - 1;
+            if ~isempty(rows)
+                obj.prBuffer(rows, 8) = obj.CalculateActiveFlags(obj.prBuffer(rows, 1));
+            end
+            obj.prMetricsDirty = true;
         end
-        
+
         function set.TriggerTolerance(obj, val)
-            if ~isnumeric(val) || ~isscalar(val) || val < 0
-                error('TriggerTolerance must be a positive numeric scalar.')
+            if ~isnumeric(val) || ~isscalar(val) || ~isreal(val) || ~isfinite(val) || val < 0
+                error('TriggerTolerance must be finite and nonnegative.')
             end
             obj.TriggerTolerance = val;
         end   

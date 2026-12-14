@@ -6,6 +6,18 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Fixation records, online gaze and optional EEG heartbeats
+
+- [Fixation and gaze](docs/native-development.md#fixation-and-online-gaze)
+  now record each fixation and its end reason, preserve inactive targets and
+  enforce fresh dwell for Hit. Expect possible changes in response latencies,
+  trial validity and reward decisions. The gaze buffer layout is unchanged.
+- [EEG heartbeats](docs/native-development.md#optional-eeg-heartbeat) default
+  to off. GEN2020 opts in through a staged setup. The GEN2020 relay reports
+  host writes and resets. Test the physical signal before deployment.
+- All 31 unit tests and the short paired task harness passed. A recording
+  relay and a serial stub covered idle scheduling, suppression and failures.
+
 ### 2026-12-14 — Share trial variables through nested calls
 
 - ExecuteList lowercases trial inputs before creating the shared hstruct.

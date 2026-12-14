@@ -14,6 +14,12 @@ classdef tePresenter < handle
         Tracker teTracker
         Keyboards teCollection
         EventRelays teCollection
+        % Configure before StartSession. Suppress temporarily during
+        % timing-critical blocks without stopping ordinary EEG markers.
+        EEGHeartbeatEnabled (1,1) logical = false
+        EEGHeartbeatInterval = 8
+        EEGHeartbeatCodes = 224:239
+        EEGHeartbeatSuppressed (1,1) logical = false
         Events teEventCollection
         % eye tracker
         EyeTracker
@@ -235,6 +241,7 @@ classdef tePresenter < handle
         prSoundBufferStim
         prSoundBufferIdx = 1
         % session management
+        prEEGHeartbeat = []
         prSessionStarted = false
         prSessionStartTime = nan;
         prListExecutionTime = nan;
@@ -510,6 +517,105 @@ classdef tePresenter < handle
     end
 
     methods (Access = private)
+
+        function prepareEEGHeartbeat(obj)
+        % Validate the dictionary before any relay starts recording. Keep
+        % the task RNG independent of the sequence used to align recordings.
+            obj.prEEGHeartbeat = [];
+            if ~obj.EEGHeartbeatEnabled, return, end
+
+            interval = obj.EEGHeartbeatInterval;
+            codes = obj.EEGHeartbeatCodes;
+            validateattributes(interval, {'numeric'}, {'real','scalar','positive','finite'})
+            validateattributes(codes, {'numeric'}, ...
+                {'real','vector','nonempty','finite','integer','>=',1,'<=',255})
+            codes = double(codes(:)');
+            if numel(unique(codes)) ~= numel(codes)
+                error('tePresenter:HeartbeatCodes', 'Heartbeat codes must be unique.')
+            end
+            relay = obj.EventRelays('eeg');
+            if isempty(relay) || ~isprop(relay, 'LastSuccessfulSend')
+                error('tePresenter:HeartbeatRelay', ...
+                    'Enable heartbeats only with an EEG relay reporting LastSuccessfulSend in GetSecs.')
+            end
+            for k = 1:obj.Events.Count
+                event = obj.Events.Items{k};
+                if isfield(event, 'eeg') && isnumeric(event.eeg) && ...
+                        any(ismember(event.eeg(:), codes))
+                    error('tePresenter:HeartbeatCodeCollision', ...
+                        'Heartbeat code already registered for %s.', obj.Events.Keys{k})
+                end
+            end
+
+            seed = mod(floor(GetSecs * 1e6), 2^32);
+            stream = RandStream('mt19937ar', 'Seed', seed);
+            sequence = codes(randi(stream, numel(codes), 1, 4096));
+            obj.prEEGHeartbeat = struct('interval', double(interval), 'codes', codes, ...
+                'seed', seed, 'sequence', sequence, 'counter', 0, ...
+                'runID', GetGUID, 'relay', relay);
+        end
+
+        function checkEEGCode(obj, code)
+        % Include late registrations and codes sent directly by a task.
+            if isnumeric(code) && any(ismember(code(:), obj.prEEGHeartbeat.codes))
+                error('tePresenter:HeartbeatCodeCollision', ...
+                    'The task tried to send a reserved EEG heartbeat code.')
+            end
+        end
+
+        function sendEEGHeartbeatAfterFlip(obj, flipTimeLocal, flipTime)
+        % After a quiet interval send one marker, never a backlog. An
+        % ordinary EEG marker restarts the interval even during suppression.
+            beat = obj.prEEGHeartbeat;
+            relay = beat.relay;
+            previous = obj.prSessionStartTime;
+            if isfinite(relay.LastSuccessfulSend)
+                previous = max(previous, relay.LastSuccessfulSend);
+            end
+            before = GetSecs;
+            if before - previous < beat.interval, return, end
+
+            if relay ~= obj.EventRelays('eeg')
+                error('tePresenter:HeartbeatRelay', 'EEG relay changed during the session.')
+            end
+            counter = beat.counter + 1;
+            index = mod(counter - 1, numel(beat.sequence)) + 1;
+            code = beat.sequence(index);
+            label = sprintf('EEG_HEARTBEAT_%03d', code);
+            try
+                relay.SendEvent(code, flipTime + (before - flipTimeLocal), 'sync_heartbeat');
+                after = GetSecs;
+                sent = relay.LastSuccessfulSend;
+                if ~isscalar(sent) || ~isfinite(sent) || sent < before || sent > after
+                    error('tePresenter:HeartbeatTime', 'Relay did not confirm the heartbeat write.')
+                end
+            catch err
+                failure = MException('tePresenter:EEGRelayFailure', ...
+                    'EEG heartbeat delivery failed. %s', err.message);
+                throw(addCause(failure, err))
+            end
+            obj.prEEGHeartbeat.counter = counter;
+
+            % Map host write completion to TE time using this flip's clock
+            % pair. Only the recording relay receives a matching text label.
+            timestamp = flipTime + (sent - flipTimeLocal);
+            logRelay = obj.EventRelays('log');
+            if ~isempty(logRelay)
+                logRelay.SendEvent(label, timestamp, 'sync_heartbeat');
+            end
+            reset = NaN;
+            if isprop(relay, 'LastReset') && isstruct(relay.LastReset) && ...
+                    isscalar(relay.LastReset) && isfield(relay.LastReset, 'complete_s')
+                reset = relay.LastReset.complete_s;
+            end
+            obj.AddLog('source', 'tePresenter', 'topic', 'eeg_heartbeat', ...
+                'timestamp', timestamp, 'data', label, 'eeg_code', code, ...
+                'run_id', beat.runID, 'counter', counter, 'sequence_index', index, ...
+                'preceding_flip_getsecs', flipTimeLocal, 'previous_event_getsecs', previous, ...
+                'host_before_getsecs', before, 'write_complete_getsecs', sent, ...
+                'reset_complete_getsecs', reset, 'gap_seconds', sent - previous, ...
+                'send_duration_ms', (after - before) * 1000);
+        end
 
         function initialiseRuntime(obj, varargin)
         % Configure PTB and prepare the presenter for a session.
@@ -1220,6 +1326,10 @@ classdef tePresenter < handle
                 
                 % clear drawing pane
                 Screen('FillRect', obj.ptr, obj.prBackColour);
+                if obj.prSessionStarted && ~isempty(obj.prEEGHeartbeat) && ...
+                        ~obj.EEGHeartbeatSuppressed
+                    obj.sendEEGHeartbeatAfterFlip(flipTimeLocal, flipTime)
+                end
                 finished = GetSecs;
 
             % Keep the original table layout for existing experiments.
@@ -6108,6 +6218,12 @@ classdef tePresenter < handle
         % called from ExecuteList. The intention is to allow the session to
         % continue when an error occurs, to warn the user, and to log it
         
+            % Continuing after an unconfirmed marker corrupts synchronisation.
+            if startsWith(ERR.identifier, 'RobTTL:') || ...
+                    ismember(ERR.identifier, {'tePresenter:EEGRelayFailure', ...
+                    'tePresenter:HeartbeatRelay', 'tePresenter:HeartbeatCodeCollision'})
+                rethrow(ERR)
+            end
             % Early failures can lack both a target and a stack. Report the
             % original error without requiring a completed trial record.
             if isa(vars, 'hstruct'), vars = struct(vars); end
@@ -6183,6 +6299,10 @@ classdef tePresenter < handle
                 error('When (timestamp) argument must be a positive numeric scalar.')
             end
             
+            if ~isempty(obj.prEEGHeartbeat) && (isempty(type) || strcmpi(type, 'eeg'))
+                obj.checkEEGCode(event)
+            end
+
         % if a relay type has not been specified then send to all
         % relays. If it has been passed, then check that the
         % appropriate relay exists and send it to that
@@ -6287,6 +6407,9 @@ classdef tePresenter < handle
             else
                 task = [];
             end
+            if ~isempty(obj.prEEGHeartbeat) && isfield(event, 'eeg')
+                obj.checkEEGCode(event.eeg)
+            end
             % loop through relays
             for r = 1:obj.EventRelays.Count
                 % get relay details
@@ -6390,6 +6513,8 @@ classdef tePresenter < handle
                 error('Cannot start a session whilst editing a list.')
             end
             
+            obj.prepareEEGHeartbeat()
+
             % flush keyboard
             obj.KeyFlush
             obj.KeyUpdate
@@ -6449,6 +6574,14 @@ classdef tePresenter < handle
             % log relevant info (such as time, screen dimensions etc.)
             obj.prSessionStarted = true;
             obj.prSessionStartTime = getSecsBase;
+            if ~isempty(obj.prEEGHeartbeat)
+                beat = obj.prEEGHeartbeat;
+                obj.AddLog('source', 'tePresenter', 'topic', 'eeg_heartbeat_configuration', ...
+                    'run_id', beat.runID, 'interval_seconds', beat.interval, ...
+                    'codes', beat.codes, 'sequence', beat.sequence, ...
+                    'sequence_seed', beat.seed, 'sequence_version', 'mt19937ar_4096_v1', ...
+                    'relay_class', class(beat.relay), 'getsecs', getSecsBase);
+            end
             obj.Tracker.SessionStartTime = now;
             obj.AddLog(...
                 'source', 'presenter',...
@@ -6504,6 +6637,7 @@ classdef tePresenter < handle
             % re-enable keyboard
             clear resumeInput
             obj.Tracker.SessionEndTime = now;
+            obj.prEEGHeartbeat = [];
             obj.prSessionStarted = false;
             if obj.EyeTracker.Valid
                 obj.EyeTracker.Save(obj.Tracker.Path_EyeTracker)

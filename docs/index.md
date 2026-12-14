@@ -69,7 +69,10 @@ session was `TEDev1797280401015`. Check the session and paths before use.
    At full testing include image callers, GAP EEG, antisaccade, ms and
    vissearch2. Use TaskEngineTasks at `39a450e` for these changes. Do not
    use the unmodified lab copies to assess the final GAP or image behaviour.
-   Audit the live reset of initially inactive AOIs separately.
+   The [fixation and online gaze changes](native-development.md#fixation-and-online-gaze)
+   passed the short harness. Check gaze timing on physical hardware.
+   The [EEG heartbeat](native-development.md#optional-eeg-heartbeat) is opt-in.
+   GEN2020 uses it in the staged developer script. Verify on the lab device.
    Keep task transitions, EEG failure handling and held lab changes separate.
    Leave the lab backup at `N:\gen2020` unchanged.
 

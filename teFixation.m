@@ -1,4 +1,8 @@
 function vars = teFixation(pres, varargin)
+% Show an attention getter and record how this fixation ended.
+% Offset is the last fixation flip, or the decision time if no frame ran.
+
+    vars = struct('onset', NaN, 'offset', NaN, 'skipped', false, 'reason', '');
     
     parser = inputParser;
     parser.addParameter('x', [], @(x) isnumeric(x) && isscalar(x) && x > 0);
@@ -33,6 +37,9 @@ function vars = teFixation(pres, varargin)
         aoi_rect_cm = teRectFromDims(x, y, size_max, size_max);
         aoi_rect_rel = pres.ScaleRect(aoi_rect_cm, 'cm2rel');
         aoi = teAOI(aoi_rect_rel, .050);
+        % Preloading the sound can take longer than the dwell threshold.
+        % A look can qualify only after the first fixation frame.
+        aoi.Active = false;
         pres.EyeTracker.AOIs('fixation') = aoi;
     end
     
@@ -77,7 +84,8 @@ function vars = teFixation(pres, varargin)
         % update time if first frame
         if firstFrame
             % send event
-            pres.SendRegisteredEvent('GC_FIXATION_ONSET', flipTime);
+            if useET, aoi.Active = true; end
+            vars.onset = pres.SendRegisteredEvent('GC_FIXATION_ONSET', flipTime);
             % set key frame start time
             kf.StartTime = flipTime;
             % set first frame flag to false
@@ -101,19 +109,30 @@ function vars = teFixation(pres, varargin)
     % when the fixation ended - even though it never really began)
     if isnan(flipTime), flipTime = teGetSecs; end
     
-    % send markers
-    if pres.KeyPressed(pres.KB_MOVEON) 
-        pres.SendRegisteredEvent('SKIPPED', flipTime - .05);
-        pres.SendEvent('GC_FIXATION_SKIPPED_MOVEON', flipTime - .05, 'log');
-    elseif pres.ExitTrialNow
-        pres.SendRegisteredEvent('SKIPPED', flipTime - .05);
-        pres.SendEvent('GC_FIXATION_SKIPPED_EXIT', flipTime - .05, 'log');
+    % Give an experiment exit precedence over a simultaneous keypress.
+    if pres.ExitTrialNow
+        vars.reason = 'exit';
+        marker = 'GC_FIXATION_SKIPPED_EXIT';
     elseif pres.SkipAllFixations
+        vars.reason = 'skip_all';
+        marker = 'GC_FIXATION_SKIPPED_ALLFIX';
+    elseif pres.KeyPressed(pres.KB_MOVEON)
+        vars.reason = 'manual';
+        marker = 'GC_FIXATION_SKIPPED_MOVEON';
+    else
+        vars.reason = 'gaze';
+    end
+    vars.skipped = ~strcmp(vars.reason, 'gaze');
+    if vars.skipped
+        % Preserve the existing skip marker convention.
         pres.SendRegisteredEvent('SKIPPED', flipTime - .05);
-        pres.SendEvent('GC_FIXATION_SKIPPED_ALLFIX', flipTime - .05, 'log');
-    end 
-    pres.SendRegisteredEvent('GC_FIXATION_OFFSET', flipTime);
-    
+        pres.SendEvent(marker, flipTime - .05, 'log');
+    end
+    vars.offset = pres.SendRegisteredEvent('GC_FIXATION_OFFSET', flipTime);
+    pres.AddLog('source', 'teFixation', 'topic', 'fixation_log_data', ...
+        'timestamp', vars.offset, 'onset', vars.onset, 'offset', vars.offset, ...
+        'skipped', vars.skipped, 'reason', vars.reason);
+
     % delete AOI
     if useET
         pres.EyeTracker.AOIs.RemoveItem('fixation');

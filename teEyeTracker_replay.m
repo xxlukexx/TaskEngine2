@@ -176,10 +176,8 @@ classdef teEyeTracker_replay < teEyeTracker
                     end
                 end
             end
-            % Reset also activates an AOI. Preserve deliberately inactive
-            % peripheral targets until the task explicitly enables them.
-            if added.ResetOnsetWhenAddedToEyeTracker && (isempty(obj.prFollower) || added.Active)
-                added.Reset()
+            if added.ResetOnsetWhenAddedToEyeTracker
+                added.Reset(added.Active)
             end
             added.ReceiveGaze(obj.GetGaze());
         end

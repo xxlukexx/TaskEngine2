@@ -420,7 +420,7 @@ to full-display coordinates and passes samples through normal storage so
 window limits apply once. `Notepad.FollowAOIs` records the parameters.
 Use a fixed rate and a new tracker when switching source. This continuous
 mode has no end of trace. An initially inactive AOI stays inactive in this
-mode even though a normal `teAOI.Reset` would enable it. GAP registers its
+mode and during ordinary tracker registration. GAP registers its
 peripheral AOI before presenting that stimulus.
 
 ### GEN2020 ET test
@@ -632,6 +632,88 @@ image_offset and image_duration from image_trial. Its three analysis markers
 were present in temporal order. All 27 unit tests passed. Test the remaining
 task variants and callers of image_trial individually before rollout.
 
+## Fixation and online gaze
+
+[teFixation](../teFixation.m) returns onset, offset, skipped and reason.
+Each call also writes a fixation_log_data row. The reasons are gaze,
+manual, skip_all and exit. A fixation skipped before the first frame
+has NaN onset and the decision time as offset. Otherwise the offset is
+the last fixation flip. The existing GC_FIXATION markers are retained.
+To estimate when the image disappeared, inspect the following flip.
+
+[teAOI](../teAOI.m) keeps an initially inactive target inactive when added
+to a live or replay tracker. Turning it off closes its active interval.
+Turning it back on starts a fresh dwell. Historical samples remain available
+for analysis. Online Hit and HasGaze() use only valid gaze from at least
+one eye inside the current AOI since activation. Each outside or invalid
+sample breaks the run. The elapsed sample time must reach TriggerTolerance
+in seconds. Zero accepts one qualifying sample. The tracker must report
+dropouts as invalid samples for this check to see them. Explicit historical
+time-range queries retain their previous semantics.
+
+The fixation AOI activates after the first fixation flip to prevent sound
+setup time from satisfying the 50 ms requirement. GAP sets its peripheral
+AOI active at the task's stimulus command. A pre-activation look cannot
+satisfy the 24 ms requirement. This can change reward timing, validity
+and subsequent behaviour. No stored participant sessions were edited.
+
+## Optional EEG heartbeat
+
+Heartbeats are off by default. For GEN2020, after assigning the EEG relay
+and before StartSession, use [teConfigureGEN2020EEG](../teConfigureGEN2020EEG.m).
+The development copy of gen2020_main_eeg.m in
+`GenEEG1797288106153/batteries/gen2020_eeg` includes this call. This is a
+staged script with site-specific dependencies. The lab backup and the shared
+installation were left untouched.
+
+```matlab
+pres.EventRelays('eeg') = teEventRelay_RobBinary57600(eeg_port);
+teConfigureGEN2020EEG(pres)
+```
+
+Other batteries can set EEGHeartbeatEnabled, EEGHeartbeatInterval (8 seconds)
+and EEGHeartbeatCodes (224 through 239) before starting a session. A relay
+must publish LastSuccessfulSend in GetSecs units, update it only after a
+successful write and raise errors on failure. The relay must support the
+chosen codes. The [GEN2020 relay](../event_relays/teEventRelay_RobBinary57600.m)
+sends one byte, waits 1 ms, resets to zero and enforces a minimum 1 ms low
+interval before the next byte. Verify physical alignment and write latency on
+each device. The shared placeholder HWB driver is unsuitable for this check.
+
+The presenter rejects registered code collisions before starting and checks
+ordinary sends for reserved codes. After the idle interval the next completed
+flip can send one heartbeat. There is no timer during a period without flips
+and no catch-up burst. Normal successful EEG writes restart the interval.
+Set `pres.EEGHeartbeatSuppressed = true` around timing-critical blocks and
+restore the previous value on exit, including errors. A synchronous write
+can delay following work, including a task marker sent just after the flip.
+
+eeg_heartbeat_configuration stores the private RNG sequence, seed and run ID.
+eeg_heartbeat records the code, sequence index, host clock readings and write
+duration. The optional log relay also receives an EEG_HEARTBEAT_NNN marker.
+Exclude these diagnostic events from task analysis. The timestamp estimates
+host write completion in TE time. Physical TTL onset remains unmeasured.
+
+### Native checks on 14 December 2026
+
+Run [manual_fixation_heartbeat](../tests/manual_fixation_heartbeat.m) with
+a fresh output folder and optionally the staged GEN2020 definitions directory.
+It uses a [recording relay](../tests/teRecordingEEGRelay.m), never a physical
+port. `FHB21797288250287` loaded 53 event keys and checked the default,
+the eight-second interval, suppression, ordinary marker priority, conflict
+checks, a missing write confirmation and all four fixation outcomes. The
+two gaze intervals were 145 and 130 ms. `SerialHB1797288298129` exercised
+the GEN2020 relay with a temporary IOPort stub, including resets, a short
+write and the subsequent fault state. Keep the stub off the normal path.
+
+`HBTaskFinal1797288306824` passed all 31 unit tests and the short paired
+task comparison with heartbeats disabled. Nine trial rows and 41 event
+records agreed on order. All 32 populated marker times matched the event
+records. Four new GEN2020 fixation rows had gaze outcomes. One synthetic
+GAP trial stayed valid. Its reward latency was 273.7 ms versus 249.6 ms
+before the change. One pair of unsynchronised runs cannot establish a
+general effect size. The full battery remains a separate test.
+
 ## GEN2020 review status
 
 On 14 December 2026 we checked the lab engine against its recorded base
@@ -658,11 +740,9 @@ its lm_tools source path still differs from the lab installation.
   partial results from CurrentVariables and puts error details on each row.
   Development logs trial_error separately. The successful two-row probe
   does not cover this failure path or an hstruct wrapping an array.
-- Decide whether to add the lab's separate fixation_log_data record and
-  return values. The restored fixation markers do not generate this row.
-- Review EEG dispatch order, numeric marker filtering, delivery failures,
-  heartbeat timing, test markers and the HWB and RobBinary relay variants
-  with the actual hardware. The lab's serial settings are device specific.
+- Test EEG dispatch order, delivery failures, marker pulses and heartbeat
+  timing on the actual GEN2020 adapter. Separately verify other relay types
+  and their supported marker codes before enabling heartbeats.
 
 **Task changes deferred to full testing.** These eight files differed in
 the original comparison. The shared task commit `39a450e` covers the flag
@@ -681,7 +761,7 @@ equivalent shared tasks.
 | Auditory gating 2 | Per-sound rows, incomplete trains and cleanup |
 | Tactile gating | Pulse and marker timing, row resets and device cleanup |
 
-Other checks include physical Tobii calibration, initially inactive live AOIs
+Other checks include physical Tobii calibration, live AOI dwell on hardware
 and the active-session window limit change. The shared video duration cap is
 a separate issue from the corrected Tab flag.
 
