@@ -6,6 +6,18 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Presenter shutdown
+
+- Fixed `tePresenter.Shutdown` failing on ordinary struct log entries. MATLAB
+  now releases the log buffer with the presenter. The log format and the
+  tracker save path are unchanged.
+- Extended [the native rendering check](tests/manual_native_te.m) to call
+  `Shutdown` with both windows open and verify that the presenter and PTB
+  windows are gone before fallback cleanup runs.
+- Reproduced the failure on the Mac before the fix. The same 120-frame check
+  passed afterwards with native MATLAB R2026a and PTB 3.0.22.4. All 10 unit
+  tests passed. The internal display still reported synchronization failures.
+
 ### 2026-12-14 — Native MATLAB development checkout
 
 - Added [startTaskEngineDev](startTaskEngineDev.m) to select this checkout,
@@ -19,9 +31,7 @@ how the change was checked. Group entries under a release number when tagged.
   logged 120 image frames and 120 immediate preview requests in silent mode.
 - Both windows reported synchronization failures on the internal display.
   Physical onset, external display timing, audio playback and eye tracking
-  still require validation. The rendering check uses the existing manual
-  test cleanup sequence. A separate issue remains in `tePresenter.Shutdown`
-  when it calls `delete` on log entries stored as structs.
+  still require validation.
 
 ### 2026-12-14 — Frame timing and operator preview
 

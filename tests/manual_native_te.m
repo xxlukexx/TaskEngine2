@@ -61,9 +61,17 @@ function frames = manual_native_te(outputFolder)
     end
     pres.Animating = false;
     frames = pres.TimingData;
-    pres.CloseWindow
+
+    % Exercise Shutdown with real struct log entries and both windows open.
+    % Check its work before the emergency cleanup can close any leaked windows.
+    logEntries = pres.Log;
+    assert(any(cellfun(@isstruct, logEntries)), 'Expected a struct log entry.')
+    assert(~isempty(Screen('Windows')))
+    pres.Shutdown
+    assert(~isvalid(pres), 'Shutdown left the presenter alive.')
+    assert(isempty(Screen('Windows')), 'Shutdown left PTB windows or textures open.')
     clear cleanup
-    assert(isempty(Screen('Windows')))
+    fprintf('Presenter shutdown passed.\n')
 
     % Preserve the observations before checking the frame counts and clocks.
     writetable(frames, fullfile(outputFolder, 'frames.csv'))

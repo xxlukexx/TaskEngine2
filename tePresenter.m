@@ -630,10 +630,10 @@ classdef tePresenter < handle
                 delete(obj.EyeTracker)
     %             clear obj.EyeTracker
 
-                % clear collections etc.
+                % Release the collections. The presenter releases its log
+                % buffer on deletion. The tracker can still hold the entries.
                 delete(obj.Stim)
                 delete(obj.Lists)
-                cellfun(@delete, obj.Log)
                 delete(obj.Tasks)
                 
                 % delete lsl library
