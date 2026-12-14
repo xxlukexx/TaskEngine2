@@ -39,8 +39,9 @@ TE banner still says 0.91 Beta. The branch name describes work towards v1.
   `immediate`. The historical paired flip mode is `blocking`.
 - **Native internal test.** R2026a and self-built ARM64 PTB 3.0.22.4 ran TE,
   read the keyboard, logged 120 image frames and 120 preview requests and
-  shut down successfully. Ten unit tests passed. PTB reported sync failures
-  on both windows. No external or optical measurement was made on this stack.
+  shut down successfully. The [startup and shutdown checks](native-development.md#checking-a-change)
+  and all 14 unit tests passed. PTB reported sync failures on both windows.
+  No external or optical measurement was made on this stack.
 
 ## Next experiment
 

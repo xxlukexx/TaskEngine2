@@ -56,19 +56,24 @@ if in doubt. Do not save a path containing multiple checkouts.
 
 ## Checking a change
 
-Run the five test files used after the shutdown fix from the checkout root.
-They contain ten tests and do not require opening presentation windows.
+Run these six test files from the checkout root. The 14 tests cover frame
+timing, log indexing, file discovery, registry validation, trial construction
+and diagnostics. They do not require opening presentation windows.
 
 ```matlab
 results = runtests({'tests/test_teFrameTiming.m', 'tests/test_teLogIndex.m', ...
     'tests/test_teFindFile.m', 'tests/test_teRegistryValidate.m', ...
-    'tests/test_teTrial.m'});
+    'tests/test_teTrial.m', 'tests/test_teDiagnostics.m'});
 assert(all([results.Passed]))
 ```
 
 With only the 14.2-inch laptop display active, run the following in a fresh
-session after startup. It opens both TE windows, checks keyboard access and
-draws a moving image in silent mode. Use a new output folder each time.
+session after startup. The test deliberately passes two registries to check
+splash cleanup after an error. It checks successful startup, `SelfTest` and
+MATLAB warning state, then shuts down the first presenter. A second presenter
+opens both TE windows and checks that repeating shutdown on the old handle
+leaves them intact. The test also checks keyboard access and draws a moving
+image in silent mode. Use a new output folder each time.
 See [manual_native_te](../tests/manual_native_te.m) for the exact assertions.
 
 ```matlab

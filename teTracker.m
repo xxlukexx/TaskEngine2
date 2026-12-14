@@ -613,7 +613,7 @@ classdef teTracker < dynamicprops
                 return
             elseif ~exist(obj.Path_Root, 'dir')
                 val = false;
-                obj.prValidationErrors = 'Root path %s does not exist';
+                obj.prValidationErrors = sprintf('Root path %s does not exist', obj.Path_Root);
                 return
             end
             % check dynamic variables exist

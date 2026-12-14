@@ -389,6 +389,8 @@ classdef tePresenter < handle
             % splash screen
             figSplash = SplashScreen('Task Engine 2', obj.CONST_PATH_SPLASH,...
                 'ProgressBar', 'on', 'ProgressRatio', 0);
+            % Close the splash even if a dependency fails during startup.
+            splashCleanup = onCleanup(@() delete(figSplash));
             
         % init eye tracker - note this won't do anything useful unless it
         % is overwritten with a subclass (such as teEyeTracker_tobii)
@@ -459,13 +461,11 @@ classdef tePresenter < handle
             
             % check that lmtools is in the path
             if ~exist('Assertlmtools', 'file')
-                delete(figSplash)
                 error('lmtools package not found in the Matlab path.')
             end
             
             % check that lab streaming layer is in the path
             if ~exist('lsl_loadlib', 'file')
-                delete(figSplash)
                 error('Lab streaming layer (specifically lsl_loadlib.m) not found in the Matlab path.')
             end
             % load the lsl library
@@ -564,19 +564,14 @@ classdef tePresenter < handle
             obj.AddLog('data', 'Task Engine ready',...
                 'source', 'presenter', 'topic', 'housekeeping');   
             
-            delete(figSplash)
-            
         end
         
         function Shutdown(obj)
-            % shutdown message
-            teEcho('Task Engine shutting down...\n');
-            
-            % if shutdown has already been called, the obj (the presenter
-            % instance) will be invalid, in which case none of this is
-            % necessary
+            % A previous shutdown may have left this handle invalid. A later
+            % presenter could now own the PTB windows in this MATLAB process.
             if isvalid(obj)
-            
+                teEcho('Task Engine shutting down...\n');
+
                 % close stim
                 try
                     for s = 1:obj.Stim.Count
@@ -657,22 +652,12 @@ classdef tePresenter < handle
                         obj.prPrevVerbosityFlag);
                 end
                 
+                Screen('CloseAll')
+                teEcho('Task Engine shut down.\n');
+                delete(obj)
             end
-            
-            % close any remaining PTB assets
-            Screen('CloseAll')
-                        
-            teEcho('Task Engine shut down.\n');
-            
-            delete(obj)
-            
-%             catch ERR
-% 
-%                 disp(ERR.message)
-%                 
-%             end
         end
-        
+
         function LoadFromTracker(obj, ~, ~, ~)
         % loads log and lists from the tracker, and replaces log and lists
         % currently in memory
@@ -8562,11 +8547,11 @@ classdef tePresenter < handle
         
         function SelfTest(obj)
             % paths
-            if ~exist(obj.CONST_PATH_ET, 'dir');
+            if ~exist(obj.CONST_PATH_ET, 'dir')
                 error('''eyetracker'' folder not found: %s.',...
                     obj.CONST_PATH_ET)
             end
-            if ~exist(obj.CONST_PATH_ICONS, 'dir');
+            if ~exist(obj.CONST_PATH_ICONS, 'dir')
                 error('''icons'' folder not found: %s.',...
                     obj.CONST_PATH_ICONS)
             end
@@ -8577,7 +8562,8 @@ classdef tePresenter < handle
                 'teList',...
                 'teListCollection',...
                 'teLogEventData',...
-                'teLogItem',...
+                'teEventCollection',...
+                'teLayers',...
                 'teStim',...
                 'teTask',...
                 'teTracker'};

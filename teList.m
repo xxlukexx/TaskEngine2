@@ -216,7 +216,7 @@ classdef teList < dynamicprops
             if ischar(val) 
                 idx = find(strcmpi(obj.prTable.Properties.VariableNames, val));
                 if isempty(idx)
-                    error('Variable name %s now found.', val);
+                    error('Variable name %s not found.', val);
                 end
             elseif isnumeric(val)
                 if val > size(obj.prTable, 2) || val < 1

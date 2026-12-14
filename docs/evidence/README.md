@@ -22,6 +22,18 @@ windows. MATLAB reported `MACA64` and PTB reported 64-bit ARM. The
 | `shutdownBefore1797270740840` | New regression check on `dev-v1` reproduced the struct deletion error with both windows open. |
 | `shutdownAfter1797270789918` | With fix `8767aad`, shutdown released the presenter and PTB windows before fallback cleanup. 120 image submissions, 120 preview requests and ten passing unit tests. |
 
+The later housekeeping checks used the same native setup.
+
+| Local folder under `ptb-native` | Result |
+|---|---|
+| `housekeepingBefore1797271732578` | Reproduced the three diagnostic errors, warning suppression, missing `teLogItem` check and repeated shutdown path. A forced constructor failure already left no visible splash on this Mac. |
+| `housekeepingAfter1797271824210` | All 14 unit tests passed. Checked startup failure and success, warning state, `SelfTest`, repeated shutdown with live windows and 120 image frames. |
+
+Compared with `shutdownAfter1797270789918`, the new run preserved all 40
+timing column names and their order. `FirstInBlock`, `BufferedStimuli`,
+`PreviewSyncLevel` and `LightPatchWhite` matched on every row. The two runs
+had different clocks and neither involved a full participant session.
+
 Check `matlab.log` for each run and `run/frames.csv` and `run/check.mat` for the
 successful development runs. Both windows reported synchronization failures.
 The internal test used silent mode. It cannot establish physical onset,

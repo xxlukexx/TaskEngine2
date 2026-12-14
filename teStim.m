@@ -129,8 +129,6 @@ classdef teStim < handle
                 end
                 obj.Load(filename, task)
             end
-            % disable warning for Matlab bug in VideoReader
-            warning off MATLAB:subscripting:noSubscriptsSpecified
         end
         
         function Load(obj, filename, task, type)

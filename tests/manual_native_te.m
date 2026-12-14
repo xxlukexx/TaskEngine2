@@ -28,6 +28,7 @@ function frames = manual_native_te(outputFolder)
     cleanup = onCleanup(@() restoreDisplay(oldPriority, oldSync, oldVerbosity));
     resolution = Screen('Resolution', 0);
     disp(resolution)
+    previous = checkPresenterStartup;
     pres = tePresenter;
     assert(pres.MonoScreenMode)
     pres.KeyUpdate
@@ -40,6 +41,13 @@ function frames = manual_native_te(outputFolder)
     pres.DisableKeyboardDuringSession = false;
     pres.SetMonitorDiagonal(14.2, resolution.width, resolution.height, 'inches')
     pres.OpenWindow
+
+    % A second shutdown on the old handle must leave the new windows intact.
+    activeWindows = Screen('Windows');
+    assert(~isempty(activeWindows))
+    previous.Shutdown
+    assert(isequal(Screen('Windows'), activeWindows), 'Repeated shutdown closed live PTB windows.')
+    fprintf('Repeated shutdown preserved the current windows.\n')
     fprintf('Preview mode %s\n', pres.PreviewFlipMode)
 
     % TE writes a baked copy alongside the image. Keep it with the test data.
@@ -94,5 +102,51 @@ function restoreDisplay(priority, sync, verbosity)
     ShowCursor;
     Screen('Preference', 'SkipSyncTests', sync);
     Screen('Preference', 'Verbosity', verbosity);
+
+end
+
+function previous = checkPresenterStartup
+% Cover a constructor failure before creating a presenter that can shut down.
+
+    warningID = 'MATLAB:subscripting:noSubscriptsSpecified';
+    oldWarning = warning('query', warningID);
+    restoreWarning = onCleanup(@() warning(oldWarning));
+    warning('on', warningID)
+
+    % Two registries cause a known error after the splash is created.
+    assert(~hasSplash(), 'Start in a fresh MATLAB desktop.')
+    try
+        tePresenter(teRegistry, teRegistry);
+        error('Expected duplicate registries to fail.')
+    catch err
+        if ~contains(err.message, 'More than one teRegistry')
+            rethrow(err)
+        end
+    end
+    assert(~hasSplash(), 'Failed startup left a splash window open.')
+
+    previous = tePresenter;
+    assert(~hasSplash(), 'Successful startup left a splash window open.')
+    previous.SelfTest
+    currentWarning = warning('query', warningID);
+    assert(strcmp(currentWarning.state, 'on'), 'Stimulus loading disabled a MATLAB warning.')
+    previous.Shutdown
+    assert(~isvalid(previous))
+    fprintf('Startup cleanup, SelfTest and warning state passed.\n')
+
+end
+
+function found = hasSplash
+% SplashScreen creates a Java frame even when there are no MATLAB figures.
+
+    drawnow
+    windows = java.awt.Frame.getFrames();
+    found = false;
+    for k = 1:numel(windows)
+        if strcmp(char(windows(k).getTitle()), 'Task Engine 2') && windows(k).isDisplayable()
+            found = true;
+            return
+        end
+    end
 
 end

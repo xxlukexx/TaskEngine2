@@ -59,13 +59,13 @@ classdef teLayers < handle
                 name = s(1).subs{1};
                 fld = s(2).subs;
                 data = varargin{1};
+                idx_fld = obj.lookupFieldIndex(fld, name);
 
                 idx = strcmpi(obj.prNames, name);
                 if ~any(idx)
                     idx = length(obj.prNames) + 1;
                     obj.prNames{idx} = name;
                 end                
-                idx_fld = obj.lookupFieldIndex(fld);     
                 obj.prData{idx, idx_fld} = data;
             else
                 error('Unexpected input when assigning a value to a layer.')
@@ -103,7 +103,7 @@ classdef teLayers < handle
                 if ~any(idx)
                     error('No layer named %s exists.', name);
                 end
-                idx_fld = obj.lookupFieldIndex(fld);
+                idx_fld = obj.lookupFieldIndex(fld, name);
                 varargout = obj.prData(idx, idx_fld);
             else
                 error('Unexpected query of layer contents.')
@@ -135,7 +135,7 @@ classdef teLayers < handle
             end
         end
         
-        function idx_fld = lookupFieldIndex(obj, fld)
+        function idx_fld = lookupFieldIndex(~, fld, name)
             switch fld
                 case 'ptr'
                     idx_fld = 1;
@@ -154,7 +154,10 @@ classdef teLayers < handle
                 case 'schematicChoice'
                     idx_fld = 8;
                 otherwise
-                    error('No field %s exists in layer %s.', name, fld)
+                    if nargin < 3
+                        error('Unknown layer field %s.', fld)
+                    end
+                    error('No field %s exists in layer %s.', fld, name)
             end
         end
         

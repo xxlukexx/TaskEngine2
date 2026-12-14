@@ -6,6 +6,22 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Presenter startup, repeated shutdown and diagnostics
+
+- The presenter releases its splash screen on normal return or constructor
+  failure. Calling `Shutdown` again on a deleted presenter leaves the current
+  PTB windows alone. `SelfTest` checks `teEventCollection` and `teLayers` in
+  place of the obsolete `teLogItem` dependency.
+- Creating a stimulus preserves MATLAB's warning setting for missing
+  subscripts. Unknown layer fields identify the field and layer. An invalid
+  write no longer registers a new layer name. Missing list variables and
+  missing tracker roots report the requested name and path.
+- [Native checks](docs/native-development.md#checking-a-change) passed in
+  R2026a with ARM64 PTB 3.0.22.4. All 14 unit tests passed. The 120-frame
+  run retained the previous 40 timing columns and four frame-state fields.
+  Both windows still failed sync checks. No task, event or save format was
+  changed. Full study output equivalence remains untested.
+
 ### 2026-12-14 — Development handover and evidence
 
 - Made the [v1 handover](docs/index.md) the starting point for agents and
