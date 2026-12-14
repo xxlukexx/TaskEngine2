@@ -5841,29 +5841,27 @@ classdef tePresenter < handle
                         varVarNames = fieldnames(vars)';
                         curSample = i;
                         
-                        % execute, with optional try/catch block for error
-                        % handling
+                        % Only a successful ECK call returns Headings and
+                        % Data. Recovered rows are already in TE format.
                         if obj.HandleTrialErrors
                             try
-                                vars = feval(vars.Target, obj,...
-                                    varTrack, varLog, varVars, varVarNames,...
-                                    curSample);
+                                result = feval(vars.Target, obj, varTrack, ...
+                                    varLog, varVars, varVarNames, curSample);
+                                returned = true;
                             catch trialERR
-                                obj.WarnOfTrialError(trialERR, vars)
+                                vars = obj.WarnOfTrialError(trialERR, vars);
+                                returned = false;
                             end
-                            
                         else
-                            % execute without any error handling
-                            vars = feval(vars.Target, obj,...
-                                varTrack, varLog, varVars, varVarNames,...
-                                curSample);       
-                            
+                            result = feval(vars.Target, obj, varTrack, ...
+                                varLog, varVars, varVarNames, curSample);
+                            returned = true;
                         end
-                        
-                        % process output as ECK, convert to struct
-                        hdr = fixTableVariableNames(vars.Headings);
-                        vars = cell2struct(vars.Data, hdr, 2);
-                        
+                        if returned
+                            hdr = fixTableVariableNames(result.Headings);
+                            vars = cell2struct(result.Data, hdr, 2);
+                        end
+
                     otherwise
                         % Dispatch from the compiled list, independent of field case.
                         target = comp{i}.Target;
@@ -5875,7 +5873,7 @@ classdef tePresenter < handle
                             try
                                 vars = feval(target, obj, vars, thisTask);
                             catch trialERR
-                                obj.WarnOfTrialError(trialERR, vars)
+                                vars = obj.WarnOfTrialError(trialERR, vars);
                             end
                             
                         else
@@ -5899,7 +5897,9 @@ classdef tePresenter < handle
             % valid). This will append proportion/time looking to the
             % log output
             
-                % get number of log items to append
+                % One handle can hold several rows. Take the snapshot before
+                % counting rows so each receives its own trial metadata.
+                if isa(vars, 'hstruct'), vars = struct(vars); end
                 numItems = numel(vars);
                     
                 if obj.EyeTracker.Valid
@@ -6191,19 +6191,11 @@ classdef tePresenter < handle
             end
         end
         
-        function WarnOfTrialError(obj, ERR, vars)
-        % this method handles errors thrown within trial code, and is
-        % called from ExecuteList. The intention is to allow the session to
-        % continue when an error occurs, to warn the user, and to log it
-        
-            % Continuing after an unconfirmed marker corrupts synchronisation.
-            if startsWith(ERR.identifier, 'RobTTL:') || ...
-                    ismember(ERR.identifier, {'tePresenter:EEGRelayFailure', ...
-                    'tePresenter:HeartbeatRelay', 'tePresenter:HeartbeatCodeCollision'})
-                rethrow(ERR)
-            end
-            % Early failures can lack both a target and a stack. Report the
-            % original error without requiring a completed trial record.
+        function rows = WarnOfTrialError(obj, ERR, vars)
+        % Recover the rows published by the task before it was interrupted.
+        % A failed feval leaves vars pointing to the original trial input.
+        % The task may have replaced CurrentVariables during its cleanup.
+
             if isa(vars, 'hstruct'), vars = struct(vars); end
             target = 'unknown_trial';
             if isstruct(vars) && ~isempty(vars)
@@ -6212,6 +6204,15 @@ classdef tePresenter < handle
                     target = first.target;
                 end
             end
+
+            % A typed empty array means that no sounds or trains started.
+            % The default fieldless struct outside a trial has no snapshot.
+            rows = obj.CurrentVariables;
+            if isa(rows, 'hstruct'), rows = struct(rows); end
+            if ~isstruct(rows) || (isscalar(rows) && isempty(fieldnames(rows)))
+                rows = vars;
+            end
+
             errorFile = '';
             errorLine = NaN;
             if ~isempty(ERR.stack)
@@ -6222,8 +6223,35 @@ classdef tePresenter < handle
             obj.AddLog('source', target, 'topic', 'trial_error', ...
                 'errorid', ERR.identifier, 'errormessage', ERR.message, ...
                 'errorfile', errorFile, 'errorline', errorLine);
+
+            for row = 1:numel(rows)
+                rows(row).erroridentifier = ERR.identifier;
+                rows(row).errormessage = ERR.message;
+                rows(row).errorfile = errorFile;
+                rows(row).errorline = errorLine;
+            end
+
+            % Never continue after an unconfirmed EEG marker. Save the
+            % partial rows here because normal trial completion will not run.
+            eegFailure = startsWith(ERR.identifier, 'RobTTL:') || ...
+                ismember(ERR.identifier, {'tePresenter:EEGRelayFailure', ...
+                'tePresenter:HeartbeatRelay', 'tePresenter:HeartbeatCodeCollision'});
+            if eegFailure
+                try
+                    for row = 1:numel(rows)
+                        rows(row).source = obj.prCurrentTask;
+                        rows(row).topic = 'trial_log_data';
+                        rows(row).status = 'interrupted_eeg_failure';
+                    end
+                    obj.AddLog(rows)
+                    obj.FlushBuffer
+                catch saveError
+                    warning('tePresenter:EmergencySaveFailed', '%s', saveError.message)
+                end
+                rethrow(ERR)
+            end
         end
-        
+
         % event marking
         function when = SendEvent(obj, event, when, type)
         % process event sending. The actual sending happens in event

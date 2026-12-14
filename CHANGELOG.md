@@ -6,6 +6,18 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Preserve partial results from interrupted trials
+
+- [Trial recovery](docs/native-development.md#recovering-interrupted-trials)
+  saves published CurrentVariables rows with error details and keeps the
+  separate trial_error entry. An explicitly empty struct array contributes
+  no trial rows. A single hstruct can contain multiple result rows.
+- Fatal EEG errors trigger a best-effort save of interrupted rows before
+  the original exception stops execution. Debug mode remains unhandled.
+- The native Mac fixture verified the fast and final tracker saves,
+  including legacy ECK calls and simulated EEG failure. All 31 unit tests
+  and the short GEN2020 comparison passed. The physical relay remains untested.
+
 ### 2026-12-14 — Keep task stimuli open through the last trial
 
 - [ExecuteList](docs/native-development.md#checking-task-boundaries)

@@ -75,7 +75,9 @@ session was `TEDev1797280401015`. Check the session and paths before use.
    GEN2020 uses it in the staged developer script. Verify on the lab device.
    [Task boundaries](native-development.md#checking-task-boundaries)
    passed 11 cases. Check music at list end during full task testing.
-   Interrupted multi-row trials and physical EEG checks remain open.
+   [Interrupted trials](native-development.md#recovering-interrupted-trials)
+   passed synthetic recovery tests. Check the physical EEG adapter and
+   both auditory tasks with their lab-specific cleanup code before deployment.
    Leave the lab backup at `N:\gen2020` unchanged.
 
 ## What has run

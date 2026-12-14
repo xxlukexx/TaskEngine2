@@ -754,6 +754,50 @@ tests and the short comparison of nine rows, 41 events and 32 marker
 timestamps. Verify music stops as intended in popout and fasterp when
 running the full task suite.
 
+## Recovering interrupted trials
+
+With `HandleTrialErrors` enabled, a thrown trial cannot return its result.
+ExecuteList now uses the snapshot the task left in `pres.CurrentVariables`.
+A task keeping results in a local array must publish them before rethrowing
+the error. The lab audgate2 and aud_ss functions do this during cleanup.
+Use one row per started sound or train and leave unknown offsets as NaN.
+Publish an empty struct array such as `rows([])` if nothing started.
+TE then saves only the trial_error entry. It cannot recover unpublished
+local values or infer which events belong to a particular sound.
+
+Each recovered row carries `erroridentifier`, `errormessage`, `errorfile`
+and `errorline`. The separate trial_error entry retains `errorid` and the
+trial GUID. Ordinary errors use the usual trial logger. Failed ECK calls
+skip the legacy table conversion. Successful calls retain their own fields.
+With error handling off, the original exception goes straight to the caller.
+
+A failed EEG marker still stops execution. TE attempts to flush the partial
+rows with `status = 'interrupted_eeg_failure'` before rethrowing the original
+error. These rows bypass normal completion and may lack trial timing, task
+version and gaze quality fields. Check for an emergency save warning if
+the relay or disk fails during the flush.
+
+### Repeat the interruption test
+
+Run [manual_interrupted_trials](../tests/manual_interrupted_trials.m) with
+the staged task root and a fresh output directory on the internal panel.
+The [fixture](../tests/teInterruptedTrial.m) simulates sound onsets and an
+EEG exception. No hardware or sound playback is required. The optional
+third argument false captures old behaviour without checking the new cases.
+
+Mac results on 14 December 2026 under `~/codex/ptb-native/TEDev1797280401015`
+
+- `InterruptedBefore1797289054172` lost both sets of sound fields, wrote an
+  input row when nothing started and lost the fatal trial.
+- `InterruptedLegacy1797289157880` verified 13 rows, six errors and three
+  events in both the fast save before EndSession and the final tracker.
+  The two snapshots retained distinct sound times and the missing offset.
+  The test includes plain and wrapped arrays, a scalar response, an empty
+  result, successful controls, ECK calls and the simulated fatal failure.
+- `InterruptedRegression1797289175691` passed 31 unit tests and the short
+  task comparison of nine rows, 41 events and 32 marker timestamps.
+  Standalone checks also passed for missing stack and target details.
+
 ## GEN2020 review status
 
 On 14 December 2026 we checked the lab engine against its recorded base
@@ -772,10 +816,6 @@ its lm_tools source path still differs from the lab installation.
 
 **Engine work still open**
 
-- Exercise an interrupted trial returning multiple rows. The lab recovers
-  partial results from CurrentVariables and puts error details on each row.
-  Development logs trial_error separately. The successful two-row probe
-  does not cover this failure path or an hstruct wrapping an array.
 - Test EEG dispatch order, delivery failures, marker pulses and heartbeat
   timing on the actual GEN2020 adapter. Separately verify other relay types
   and their supported marker codes before enabling heartbeats.
