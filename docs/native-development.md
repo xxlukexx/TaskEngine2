@@ -148,6 +148,26 @@ the end of the session. Compare like modes with `compare_resource_sessions`
 because it checks exact row order. The old deferred run lacks seven rows.
 See [before and after results](evidence/README.md#deferred-event-checks).
 
+## Checking lab diagnostics
+
+Run [manual_gen2020_diagnostics](../tests/manual_gen2020_diagnostics.m)
+after `startTaskEngineDev` on the internal panel. It draws synthetic
+33-column samples in real PTB windows. It checks that drawing leaves the
+tracker buffer intact and exercises empty results, multiple records,
+exceptions and silent playback. It does not check gaze-contingent behaviour.
+
+The Mac runs on 14 December used a shared R2026a desktop in one process.
+The logs are under `ptb-native/TEDev1797280401015` in
+`Diagnostics1797280531777` and `Regression1797280552274`. All 15 unit tests,
+the 120-frame display check, fast saves and the deferred session comparison
+with `resourcesFlushAfter1797274033578/deferred` passed. PTB still reported
+sync failures. MATLAB Code Analyzer reported no new issues.
+
+Reuse a running development desktop when available. Before running tests,
+confirm the active checkout with `which tePresenter` and the current shared
+session with `matlab.engine.engineName`. Shut down test presenters before
+reloading edited classes. Avoid clearing an operator's workspace.
+
 ## Keeping changes separate
 
 Develop in `TaskEngine2-dev` on branch `dev-v1`. Check the branch and changed files

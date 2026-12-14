@@ -50,6 +50,19 @@ TE banner still says 0.91 Beta. The branch name describes work towards v1.
   A saved log can include events after `session_offset`. Use the event
   timestamps. Historical files have not been repaired.
 
+- **Shared task source.** The companion `TaskEngineTasks` repository starts
+  at `47139a7` on `main`. Copies are in `~/codex/TaskEngineTasks` on the Mac
+  and `TaskEngineTasks` in the Windows workspace. No remote is configured.
+  All 211 MATLAB files match the [inventory](evidence/source_inventory.csv).
+  The repository records material paths, sizes and selected hashes. Keep
+  study assets external and stage them separately before running a battery.
+- **GEN2020.** [Gaze display and diagnostic checks](native-development.md#checking-lab-diagnostics)
+  passed. The lab changes to trial variables, Tobii coordinates, EEG,
+  task transitions and individual paradigms still need separate review.
+  For simulation, test the gaze sample clock independently of rendering.
+  With the mouse tracker set to 60 Hz, 30 polls in 138 ms returned zero
+  samples on this Mac. Each poll currently resets the elapsed interval.
+
 ## Next experiment
 
 When an external monitor is available, first record the actual display modes,

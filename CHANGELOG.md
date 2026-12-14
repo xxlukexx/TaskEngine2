@@ -6,6 +6,20 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — GEN2020 gaze preview and diagnostics
+
+- Gaze rendering handles a single sample, ignores invalid eyes when averaging
+  and skips invalid face geometry. Raw gaze and online AOI calculations are
+  unchanged. Playback reports its filename when `FullDebugOutput` is enabled.
+- `AddLog` snapshots handle-backed result rows, skips empty result arrays
+  and keeps batches in input order. Missing targets or stacks now produce
+  a `trial_error` row with `unknown_trial`, an empty filename or a NaN line
+  number as applicable. No new fields are added to successful trials.
+- [Native checks](docs/native-development.md#checking-lab-diagnostics) passed
+  on the internal panel. The 58 saved log rows, event registry and frame
+  states matched the previous fixture. No Tobii, EEG or task changes were
+  brought across. Physical timing remains unverified.
+
 ### 2026-12-14 — Save pending relay events in the current tracker
 
 - Ported the GEN2020 lab fix to `tePresenter.FlushBuffer`. Relays now append

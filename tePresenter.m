@@ -1536,20 +1536,11 @@ classdef tePresenter < handle
                 end
                 numSamps = size(gaze, 1);
                 
-                % drawn gaze is faded out backwards in time. Calculate
-                % alpha values for each gaze sample            
-                alphaInc = 255 / (numSamps - 1);            % alpha increment per sample
-                a_range = (0:alphaInc:255)';                % vector of alpha values
-                a_range(end) = 255;                         % ensure latest sample is fully opaque
-                if length(a_range) > numSamps               % if we got this wrong, truncate to gaze length
-                    a_range = a_range(1:numSamps);              
-                end                    
-                
-                % get eye validity, and validity across eyes (either left
-                % or right is valid)
-                val_l = gaze(:, 4);
-                val_r = gaze(:, 19);
-                val = val_l | val_r; 
+                % A single fresh sample should be fully opaque.
+                a_range = linspace(0, 255, numSamps)';
+                val_l = isfinite(gaze(:, 4)) & gaze(:, 4) > 0 & all(isfinite(gaze(:, 2:3)), 2);
+                val_r = isfinite(gaze(:, 19)) & gaze(:, 19) > 0 & all(isfinite(gaze(:, 17:18)), 2);
+                val = val_l | val_r;
 
                 % now preprocess the gaze, transform it to PTB coords, and
                 % draw to the layer
@@ -1560,11 +1551,17 @@ classdef tePresenter < handle
                     gy_l = gaze(:, 3);
                     gx_r = gaze(:, 17);
                     gy_r = gaze(:, 18);
+                    % Ignore invalid eyes in the binocular average. These are
+                    % drawing coordinates only. Keep the tracker samples intact.
+                    gx_l(~val_l) = NaN;
+                    gy_l(~val_l) = NaN;
+                    gx_r(~val_r) = NaN;
+                    gy_r(~val_r) = NaN;
                     
                     % determine if gaze is offscreen
-                    gazeOffscreen_l = all(gx_l < 0 | gx_l > 1 |...
+                    gazeOffscreen_l = all(~val_l | gx_l < 0 | gx_l > 1 |...
                         gy_l < 0 | gy_l > 1);
-                    gazeOffscreen_r = all(gx_r < 0 | gx_r > 1 |...
+                    gazeOffscreen_r = all(~val_r | gx_r < 0 | gx_r > 1 |...
                         gy_r < 0 | gy_r > 1);
                     gazeOffscreen = gazeOffscreen_l && gazeOffscreen_r;
                     
@@ -1602,9 +1599,9 @@ classdef tePresenter < handle
                         repmat(obj.COL_ET_AVG, numSamps, 1), a_range];    
                     
                     % draw
-                    Screen('DrawDots', obj.prLayers('et_gaze').ptr, dots, radius,...
-                        col', [], 1);   
-                    
+                    validDots = all(isfinite(dots), 1);
+                    Screen('DrawDots', obj.prLayers('et_gaze').ptr, dots(:, validDots), ...
+                        radius, col(validDots, :)', [], 1);
                 end
             
         % if both eyes are missing, or if both eyes are off-screen,
@@ -1696,7 +1693,7 @@ classdef tePresenter < handle
             else
                 f_tex_win = obj.prTexture_ETFaceBoth;
             end 
-            obj.prETFaceAngle = angle;
+            if isfinite(angle), obj.prETFaceAngle = angle; end
             % make rect for main window. This will be half
             % the height of the screen, scaled by aspect ratio
             rect_main = Screen('Rect', obj.prLayers('et_face').ptr);
@@ -1732,8 +1729,12 @@ classdef tePresenter < handle
                 x_px_win_ol + ((f_w_px_win / z_ol) / 2),...
                 y_px_win_ol + ((f_h_px_win / z_ol) / 2)+ (f_h_px_win / 9)]);                                                                   
             % draw et face
-            Screen('DrawTexture', obj.prLayers('et_face').ptr, f_tex_win,...
-                [], f_rect_win, angle, [], f_alpha_win);
+            % Missing head position must not invalidate the reference outline.
+            if all(isfinite(f_rect_win)) && isfinite(angle) && z > 0 && ...
+                    f_rect_win(3) > f_rect_win(1) && f_rect_win(4) > f_rect_win(2)
+                Screen('DrawTexture', obj.prLayers('et_face').ptr, f_tex_win, ...
+                    [], f_rect_win, angle, [], f_alpha_win);
+            end
             % draw et face outline
             Screen('DrawTexture', obj.prLayers('et_face').ptr,...
                 obj.prTexture_ETFaceOutline, [], f_rect_win_ol);
@@ -3306,6 +3307,9 @@ classdef tePresenter < handle
                 error('Window not open.')
             end
             % set volume, if in silent mode then set volume to 0
+            if obj.FullDebugOutput
+                teEcho('[tePresenter.PlayStim]: Starting to play stimulus %s\n', stim.Filename);
+            end
             if obj.SilentMode
                 vol = 0;
             else
@@ -6125,30 +6129,26 @@ classdef tePresenter < handle
         % called from ExecuteList. The intention is to allow the session to
         % continue when an error occurs, to warn the user, and to log it
         
-            % ensure all struct fields are lowercase
-            vars = structFieldsToLowercase(vars);
-            
-            % warn user
-            teLine
-            fprintf(2, '<strong>Task Engine caught an error in %s.</strong> The target function was not executed. The error was:\n\n%s',...
-                vars.target, ERR.message)
-            teLine
-            
-            % log to vars structure
-            vars.ErrorMessage = ERR.message;
-            vars.ErrorIdentifier = ERR.identifier;
-            vars.ErrorFile = ERR.stack(1).file;
-            vars.ErrorLine = ERR.stack(1).line;
-            
-            % log
-            obj.AddLog(...
-                'source',       vars.target,...
-                'topic',        'trial_error',...
-                'errorid',      ERR.identifier,...
-                'errormessage', ERR.message,...
-                'errorfile',    ERR.stack(1).file,...
-                'errorline',    ERR.stack(1).line);
-            
+            % Early failures can lack both a target and a stack. Report the
+            % original error without requiring a completed trial record.
+            if isa(vars, 'hstruct'), vars = struct(vars); end
+            target = 'unknown_trial';
+            if isstruct(vars) && ~isempty(vars)
+                first = structFieldsToLowercase(vars(1));
+                if isfield(first, 'target') && ~isempty(first.target)
+                    target = first.target;
+                end
+            end
+            errorFile = '';
+            errorLine = NaN;
+            if ~isempty(ERR.stack)
+                errorFile = ERR.stack(1).file;
+                errorLine = ERR.stack(1).line;
+            end
+            fprintf(2, 'Task Engine error in %s: %s\n', target, ERR.message);
+            obj.AddLog('source', target, 'topic', 'trial_error', ...
+                'errorid', ERR.identifier, 'errormessage', ERR.message, ...
+                'errorfile', errorFile, 'errorline', errorLine);
         end
         
         % event marking
@@ -6627,8 +6627,7 @@ classdef tePresenter < handle
         function AddLog(obj, varargin)
             % if varargin is a list of fieldname/value pairs, create a
             % struct from it
-            if ~all(cellfun(@isstruct, varargin)) &&...
-                    ~all(cellfun(@(x) isa(x, 'hstruct'), varargin))
+            if ~all(cellfun(@(x) isstruct(x) || isa(x, 'hstruct'), varargin))
                 % build struct
                 try
                     % Matlab's struct function interprets fields that are
@@ -6654,16 +6653,20 @@ classdef tePresenter < handle
                     error('Invalid log item definition.')
                 end
             else
-                % if this is a struct array (which happens when ECK tasks
-                % log multiple rows of data on a trial - te2 then converts
-                % these row to elements of a struct array) convert to a
-                % cell array of struct scalars (as would be the case if a
-                % comma separated list was passed to this method)
-                if length(varargin{1}) > 1
-                    varargin = structArray2cellArrayOfStructs(varargin{1});
-                end                 
-                % store struct(s)
-                s = varargin;
+                % Snapshot handle-backed results before splitting trials into
+                % rows. Empty result arrays contribute no entries.
+                s = {};
+                for v = 1:numel(varargin)
+                    rows = varargin{v};
+                    if isa(rows, 'hstruct'), rows = struct(rows); end
+                    if isempty(rows), continue, end
+                    if isscalar(rows)
+                        s{end + 1} = rows; %#ok<AGROW>
+                    else
+                        s = [s, structArray2cellArrayOfStructs(rows)]; %#ok<AGROW>
+                    end
+                end
+                if isempty(s), return, end
             end
             % make struct fields lowercase
             s = cellfun(@structFieldsToLowercase, s, 'uniform', false);
