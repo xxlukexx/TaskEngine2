@@ -3574,6 +3574,9 @@ classdef tePresenter < handle
             
         % eye tracker
         function ETGetEyesAndCalibrate(obj)
+            if isa(obj.EyeTracker, 'teEyeTracker_replay')
+                return
+            end
             
             % temp disable "NOT LOOKING" message so that it doesn't
             % interfere with calibration results on preview window. Store
@@ -3640,6 +3643,9 @@ classdef tePresenter < handle
         end
         
         function ETGetEyes(obj)
+            if isa(obj.EyeTracker, 'teEyeTracker_replay')
+                return
+            end
             if ~obj.EyeTracker.Valid
                 warning('Cannot get eyes when eye tracker is missing or not in a valid state.')
                 return
@@ -3679,6 +3685,10 @@ classdef tePresenter < handle
         end
                 
         function calibHappy = ETCalibrate(obj)
+            if isa(obj.EyeTracker, 'teEyeTracker_replay')
+                calibHappy = true;
+                return
+            end
             
             if ~obj.EyeTracker.Valid
                 error('Eye tracker not in valid state.')
@@ -7361,6 +7371,10 @@ classdef tePresenter < handle
         % et
         function set.EyeTracker(obj, val)
             obj.EyeTracker = val;
+            if isa(val, 'teEyeTracker_replay')
+                obj.AddLog('source', 'presenter', 'topic', 'gaze_replay', ...
+                    'data', 'synthetic_tracker', 'samplerate', val.SampleRate)
+            end
             % tell the eye tracker class the window ptr, so that it can get
             % mouse coords if the eye tracker type is set to mouse
             if strcmpi(obj.EyeTracker.TrackerType, 'mouse')

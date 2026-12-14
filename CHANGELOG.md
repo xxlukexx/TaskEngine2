@@ -6,6 +6,20 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Replay gaze and keyboard from the same flip
+
+- Added [teEyeTracker_replay](teEyeTracker_replay.m) for scheduled x/y
+  samples or existing 33-column gaze rows. It rebases the three clocks,
+  preserves gaps and missing data and delivers stored coordinates to AOIs.
+  Synthetic sessions identify the tracker in the log and gaze file.
+  Existing tracker classes are unchanged.
+- [Internal panel checks](docs/native-development.md#checking-gaze-replay)
+  matched four keyboard and gaze trials with window limits set before
+  each session. All 23 tests passed. Changing limits during a running
+  session separately exposed an existing window reopening error.
+- The two-keyboard check also passed. Four live taps and their replays
+  matched, and two operator quit presses worked during participant replay.
+
 ### 2026-12-14 — Replay keyboard responses through the presenter
 
 - Added opt-in `StartKeyboardReplay`, `StopKeyboardReplay` and `KeyHeld`.

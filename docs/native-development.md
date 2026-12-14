@@ -58,16 +58,17 @@ if in doubt. Do not save a path containing multiple checkouts.
 
 ## Checking a change
 
-Run these eight test files from the checkout root. The 19 tests cover frame
+Run these nine test files from the checkout root. The 23 tests cover frame
 timing, log indexing, file discovery, registry validation, trial construction
-and diagnostics, including collection handle cleanup and keyboard replay.
+and diagnostics, including collection cleanup and keyboard and gaze replay.
 The replay tests use PTB key names. No presentation windows are needed.
 
 ```matlab
 results = runtests({'tests/test_teFrameTiming.m', 'tests/test_teLogIndex.m', ...
     'tests/test_teFindFile.m', 'tests/test_teRegistryValidate.m', ...
     'tests/test_teTrial.m', 'tests/test_teDiagnostics.m', ...
-    'tests/test_teCollectionResources.m', 'tests/test_teKeyboardReplay.m'});
+    'tests/test_teCollectionResources.m', 'tests/test_teKeyboardReplay.m', ...
+    'tests/test_teGazeReplay.m'});
 assert(all([results.Passed]))
 ```
 
@@ -264,8 +265,13 @@ Logs are under `~/codex/ptb-native/TEDev1797280401015` in the folders below.
   returned zero samples in each block before and ten in each afterwards.
 - `KbAbort1797282087623` injected queue results at the PTB boundary. The
   presenter ignored a physical response key and needed two physical quit
-  events even after one scripted quit. A second hardware keyboard and
-  hand-operated quit presses remain untested.
+  events even after one scripted quit. The follow-up run
+  `DualLive1797282473885` used the internal operator keyboard and a USB
+  participant keyboard. All four taps matched during replay. Two physical
+  operator quit presses were needed during participant replay. An extra
+  cleanup assertion incorrectly used `KbQueueReserve` for a non-default
+  device, which always reports reserved for user code. Direct PsychHID
+  checks confirmed both queues had been released.
 - `KbFinal1797282105175` passed all 19 unit tests and the native scripted
   session. It checked role filtering, pause, double quit, flush, independent
   releases, held gaze across a gap, AOI timestamps and 16 saved replay
@@ -274,6 +280,76 @@ Logs are under `~/codex/ptb-native/TEDev1797280401015` in the folders below.
   the event registry, lists, 60 frames, 40 timing columns and four frame
   state fields. The mouse check matched all 44 AOI timestamps. Code Analyzer
   reported no new issues. These checks do not establish physical timing.
+
+## Checking gaze replay
+
+Use [teEyeTracker_replay](../teEyeTracker_replay.m) instead of the live
+tracker for synthetic tests. Give the session a separate output directory.
+Attach before starting the session. Anchor one trace per trial after the
+stimulus flip or another event whose time is known in PTB seconds.
+
+```matlab
+tracker = teEyeTracker_replay(60);
+pres.EyeTracker = tracker;
+% Start the session and prepare the trial as usual.
+pres.SwitchKeyboard('participant')
+pres.KeyFlush
+seconds = [0; .10; .20; .30];
+x = [.25; .25; .75; nan];
+y = [.5; .5; .5; nan];
+samples = table(seconds, x, y);
+role = ["participant"; "participant"];
+key = ["f"; "f"];
+down = [true; false];
+seconds = [.20; .28];
+events = table(seconds, role, key, down);
+[~, flip] = pres.RefreshDisplay;
+tracker.StartReplay(samples, flip);
+pres.StartKeyboardReplay(events, flip);
+% Continue normal display updates. Stop keyboard replay after the response.
+```
+
+- Sample times are strictly increasing nonnegative offsets in seconds.
+  The nominal sample rate is metadata for tasks. Each row is delivered
+  once, on the first eligible poll. A gap adds no rows. Use explicit
+  missing samples to end a fixation, as the last AOI hit can otherwise
+  persist. Check `tracker.Finished` before starting the next trace.
+- Use full-display normalised coordinates. For a saved TE matrix named
+  `gaze`, use `seconds = gaze(:,1) - gaze(1,1)` and
+  `tracker.StartReplay(table(seconds, gaze), flip)`. Columns 1, 32 and
+  33 use the new TE clock. All other measurements, including per-eye
+  validity, feed normal storage. Avoid applying window limits twice to
+  data that were already transformed. Keep the source recording separate.
+- The tracker log records `gaze_replay`. The gaze file identifies the
+  tracker as `replay` and records both clock origins and the scheduled
+  sample count for each trace in `Notepad.Replay`. Check actual delivered
+  rows in `Buffer`. Synthetic sessions skip physical calibration.
+
+Run [manual_gaze_replay](../tests/manual_gaze_replay.m) with
+`manual_gaze_replay(tempname)` on the single-panel Mac. On 14 December
+the shared R2026a desktop ran two trials each with limits off and on.
+All four trials recovered a 150 ms response and the matching gaze sample
+after a deliberate 240 ms polling gap. The right target was hit only with
+limits enabled. All saved rows, AOI checks, clock origins and markers passed.
+See `EtPanel1797282863685` under `~/codex/ptb-native/TEDev1797280401015`.
+
+The follow-up run `EtFast1797282965391` passed with
+`pres.SkipSyncTests = true` in 16 seconds for both sessions combined.
+The previous PTB setting was restored. Use this option for functional
+checks where physical timing is irrelevant. Keep sync tests enabled for
+timing and display qualification.
+
+`EtRegression1797282898753` passed all 23 unit tests, keyboard replay,
+mouse sampling and GEN2020 diagnostics. Replaying the 52-row keyboard
+gaze buffer from `KbFinal1797282105175` preserved columns 2–31 and all
+52 samples reached both AOIs, including one created during playback.
+
+**Window limits need a separate investigation.** In `EtNative1797282833415`,
+changing `WindowLimitEnabled` mid-session called `ReopenDrawPane`, then
+`ReopenWindow` and `CloseWindow`, which rejects an active session. The test
+therefore configures limits before opening each session. Check changes in
+`foodpref_trial.m` and `vissearch2_block.m` before attributing differences
+to gaze handling. Live tracker and window behaviour remain unchanged.
 
 ## Keeping changes separate
 

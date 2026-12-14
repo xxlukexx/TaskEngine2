@@ -30,8 +30,8 @@ TE banner still says 0.91 Beta. The branch name describes work towards v1.
 
 ## Current priorities for input replay and GEN2020
 
-Agreed 14 December 2026. Steps 1 and 2 are complete. Steps 3 and 4 are pending.
-**Start with step 3.** The external monitor experiment below can wait.
+Agreed 14 December 2026. Steps 1–3 are complete. Step 4 is pending.
+**Start with step 4.** The external monitor experiment below can wait.
 Reuse the Mac's shared MATLAB R2026a desktop when available. The last
 session was `TEDev1797280401015`. Check the session and paths before use.
 
@@ -42,13 +42,15 @@ session was `TEDev1797280401015`. Check the session and paths before use.
    [replay example and checks](native-development.md#checking-keyboard-replay).
    `teKeyboardReplay` supplies key transitions and held state to the
    presenter. `teEyeTracker_keyboard` now supports replayed Space holds.
-   Test separate physical keyboards and real quit presses when available.
-3. **Add gaze replay and coordinate it with keyboard replay.** Use the
-   existing keyboard timeline and a common `GetSecs` origin. Feed
-   deterministic mouse-style samples through normal gaze storage and AOI
-   updates. Test event-relative responses, role changes, flushes and
-   decisions at timing boundaries. Mark synthetic sessions clearly and
-   keep outputs separate. Motion or contrast driven gaze can follow later.
+   The follow-up [two-keyboard check](native-development.md#checking-keyboard-replay)
+   passed with a real operator quit during participant replay.
+3. **Gaze and keyboard replay working together.** See the
+   [example and native checks](native-development.md#checking-gaze-replay).
+   Use a common flip origin. Set window limits before opening the session.
+   Changing them mid-session currently fails when TE tries to reopen a
+   window. Check this before interpreting results from tasks that switch
+   limits, especially foodpref and vissearch2. Motion or contrast driven
+   gaze remains optional.
 4. **Run GEN2020 with repeatable inputs.** Check the lab battery and task
    versions against `TaskEngineTasks` at `47139a7`. Establish a repeatable
    baseline, then vary one change at a time. Compare stored gaze and online
