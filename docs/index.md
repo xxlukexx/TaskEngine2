@@ -13,7 +13,8 @@ TE banner still says 0.91 Beta. The branch name describes work towards v1.
    `xxlukexx/TaskEngine2` and the current branch is `dev-v1`. Compare with
    `origin/dev-v1` after fetching if you need the published state.
 2. Use [native MATLAB setup and checks](native-development.md) for R2026a.
-   Start with `startTaskEngineDev` in a fresh desktop. The earlier
+   Reuse the running development desktop. For a fresh desktop, run
+   `startTaskEngineDev` once. The earlier
    `use_native_te` launcher selects the original checkout.
 3. Pick the relevant guide below. Check [the evidence register](evidence/README.md)
    before quoting a rate or comparing configurations.
@@ -26,6 +27,37 @@ TE banner still says 0.91 Beta. The branch name describes work towards v1.
 | What did the native build use? | [Dependencies, startup and tests](native-development.md) |
 | Which audio checks already exist? | [Sound playback](sound-playback.md) |
 | Where is the earlier analysis documentation? | [Analysis database](teAnalysisDatabase.md) |
+
+## Current priorities for input replay and GEN2020
+
+Agreed 14 December 2026. Step 1 is complete. Steps 2–4 are pending.
+**Start with step 2.** The external monitor experiment below can wait.
+Reuse the Mac's shared MATLAB R2026a desktop when available. The last
+session was `TEDev1797280401015`. Check the session and paths before use.
+
+1. **Mouse gaze sampling fixed.** [Native tests](native-development.md#checking-mouse-sampling)
+   cover the first sample, fast and irregular polling, gaps, rate changes
+   and agreement between the gaze buffer and AOI timestamps.
+2. **Refactor keyboard handling for replay.** Separate physical PTB input
+   from presenter commands. Preserve the task API, operator and participant
+   roles, flush behaviour and a physical abort route. Characterise release-only
+   polls and the `GetSecs` versus `teGetSecs` duration calculation before
+   changing those behaviours. The separate `teEyeTracker_keyboard` class
+   also resets its sampling clock on every poll. Test it with held and
+   released keys before applying the mouse fix there.
+3. **Implement interchangeable replay classes for gaze and keyboard.**
+   Start with deterministic mouse-style gaze samples and key down/up events
+   on a common timeline. Support responses relative to task events. Exercise
+   normal gaze storage and AOI updates. Mark synthetic sessions clearly and
+   keep outputs separate. Motion or contrast driven gaze can follow later.
+4. **Run GEN2020 with repeatable inputs.** Check the lab battery and task
+   versions against `TaskEngineTasks` at `47139a7`. Establish a repeatable
+   baseline, then vary one change at a time. Compare stored gaze and online
+   AOI decisions with window limits on and off, especially the Tobii return
+   value from `StoreNewGaze`. Compare trial outcomes, row counts, event
+   timestamps and fields. Revisit `CurrentVariables` and missing `ev_*`
+   fields, task transitions, EEG failure handling and the held lab task edits
+   separately. Keep the lab backup at `N:\gen2020` unchanged.
 
 ## What has run
 
@@ -59,9 +91,6 @@ TE banner still says 0.91 Beta. The branch name describes work towards v1.
 - **GEN2020.** [Gaze display and diagnostic checks](native-development.md#checking-lab-diagnostics)
   passed. The lab changes to trial variables, Tobii coordinates, EEG,
   task transitions and individual paradigms still need separate review.
-  For simulation, test the gaze sample clock independently of rendering.
-  With the mouse tracker set to 60 Hz, 30 polls in 138 ms returned zero
-  samples on this Mac. Each poll currently resets the elapsed interval.
 
 ## Next experiment
 

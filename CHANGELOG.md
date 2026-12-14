@@ -6,6 +6,20 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Keep mouse gaze sampling independent of polling
+
+- `teEyeTracker_mouse` returns a sample on the first poll and keeps the
+  fractional interval between calls. Changing rate starts the new interval
+  at the last stored sample. After a gap, the latest mouse position still
+  represents every sample due. It cannot recover intervening movement.
+- Mouse sessions can now contain more gaze rows and trigger different AOI
+  decisions. The 33-column format is unchanged. Tobii and keyboard input
+  are unchanged.
+- [Mac checks](docs/native-development.md#checking-mouse-sampling) at 60 Hz
+  recovered eight samples from 30 rapid polls, previously zero. Irregular
+  polling, a 100 ms gap, a rate change and AOI timestamps passed, along
+  with the 15 unit tests and the GEN2020 diagnostics.
+
 ### 2026-12-14 — GEN2020 gaze preview and diagnostics
 
 - Gaze rendering handles a single sample, ignores invalid eyes when averaging

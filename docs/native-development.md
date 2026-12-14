@@ -168,6 +168,30 @@ confirm the active checkout with `which tePresenter` and the current shared
 session with `matlab.engine.engineName`. Shut down test presenters before
 reloading edited classes. Avoid clearing an operator's workspace.
 
+## Checking mouse sampling
+
+Run [manual_mouse_sampling](../tests/manual_mouse_sampling.m) from the
+development desktop with only the laptop panel active. It reads the mouse
+without moving it. It brackets each poll with TE timestamps, checks the
+first sample, early polls, irregular intervals and a 100 ms gap, then
+switches back to the presenter's rate for 12 display updates. Compare the
+AOI's timestamps with every row of the gaze buffer. The sample times are
+synthetic. Repeating a mouse position across a gap says nothing about
+where the cursor was between polls.
+
+The 14 December checks used the same R2026a desktop, process 3159. Logs
+are in `ptb-native/TEDev1797280401015` on the Mac.
+
+- `MouseBaseline1797281253544` at `098b39a` returned no initial sample and
+  none over 30 fast polls in 136 ms at 60 Hz.
+- `MouseQuick1797281339637` returned one initial sample and eight more
+  over 30 fast polls in 134 ms.
+- `MouseFinal1797281428284` returned eight samples over 30 fast polls in
+  141 ms. The complete 60 Hz sequence contained 23 samples, followed by
+  22 at the presenter-reported rate. All 45 AOI timestamps matched.
+  The 15 unit tests and GEN2020 diagnostics passed. Code Analyzer reported
+  no issues in either changed MATLAB file.
+
 ## Keeping changes separate
 
 Develop in `TaskEngine2-dev` on branch `dev-v1`. Check the branch and changed files
