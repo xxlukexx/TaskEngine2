@@ -6,6 +6,25 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Replay keyboard responses through the presenter
+
+- Added opt-in `StartKeyboardReplay`, `StopKeyboardReplay` and `KeyHeld`.
+  Live and scripted inputs share the existing task queries and session
+  commands. Only scripted runs add `keyboard_replay` log rows. Real quit
+  requests remain available and require separate confirmation from scripts.
+- Fixed release-only polls and false any-key releases. The third query
+  output is now elapsed seconds since the event on the PTB clock. The
+  second output remains the original `GetSecs` timestamp. Switching roles
+  clears the previous poll, even when roles share a device.
+- Keyboard gaze uses the mouse sampling clock. Fast polling can now yield
+  more gaze rows and different AOI decisions. Replayed Space holds resolve
+  at each sample time. Live gaps repeat the current state. The 33 gaze
+  columns and the mouse timing calculation are unchanged.
+- [Mac checks](docs/native-development.md#checking-keyboard-replay) passed
+  all 19 tests, scripted sessions and mouse sampling. The ordinary session
+  matched the pre-change fixture across 58 log rows, lists, registered
+  events and the 60-frame timing table checks.
+
 ### 2026-12-14 — Keep mouse gaze sampling independent of polling
 
 - `teEyeTracker_mouse` returns a sample on the first poll and keeps the

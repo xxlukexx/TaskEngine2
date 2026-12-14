@@ -30,25 +30,24 @@ TE banner still says 0.91 Beta. The branch name describes work towards v1.
 
 ## Current priorities for input replay and GEN2020
 
-Agreed 14 December 2026. Step 1 is complete. Steps 2–4 are pending.
-**Start with step 2.** The external monitor experiment below can wait.
+Agreed 14 December 2026. Steps 1 and 2 are complete. Steps 3 and 4 are pending.
+**Start with step 3.** The external monitor experiment below can wait.
 Reuse the Mac's shared MATLAB R2026a desktop when available. The last
 session was `TEDev1797280401015`. Check the session and paths before use.
 
 1. **Mouse gaze sampling fixed.** [Native tests](native-development.md#checking-mouse-sampling)
    cover the first sample, fast and irregular polling, gaps, rate changes
    and agreement between the gaze buffer and AOI timestamps.
-2. **Refactor keyboard handling for replay.** Separate physical PTB input
-   from presenter commands. Preserve the task API, operator and participant
-   roles, flush behaviour and a physical abort route. Characterise release-only
-   polls and the `GetSecs` versus `teGetSecs` duration calculation before
-   changing those behaviours. The separate `teEyeTracker_keyboard` class
-   also resets its sampling clock on every poll. Test it with held and
-   released keys before applying the mouse fix there.
-3. **Implement interchangeable replay classes for gaze and keyboard.**
-   Start with deterministic mouse-style gaze samples and key down/up events
-   on a common timeline. Support responses relative to task events. Exercise
-   normal gaze storage and AOI updates. Mark synthetic sessions clearly and
+2. **Keyboard refactor and timed replay complete.** See the
+   [replay example and checks](native-development.md#checking-keyboard-replay).
+   `teKeyboardReplay` supplies key transitions and held state to the
+   presenter. `teEyeTracker_keyboard` now supports replayed Space holds.
+   Test separate physical keyboards and real quit presses when available.
+3. **Add gaze replay and coordinate it with keyboard replay.** Use the
+   existing keyboard timeline and a common `GetSecs` origin. Feed
+   deterministic mouse-style samples through normal gaze storage and AOI
+   updates. Test event-relative responses, role changes, flushes and
+   decisions at timing boundaries. Mark synthetic sessions clearly and
    keep outputs separate. Motion or contrast driven gaze can follow later.
 4. **Run GEN2020 with repeatable inputs.** Check the lab battery and task
    versions against `TaskEngineTasks` at `47139a7`. Establish a repeatable

@@ -82,25 +82,12 @@ classdef teEyeTracker_mouse < teEyeTracker
             [mx, my] = GetMouse(obj.prMouseWindowPtr);
             pollTime = teGetSecs;
 
-            % Sample zero is the first observation. An early poll leaves the
-            % next sample due at the same time, even across many short polls.
-            if isempty(obj.prSampleOrigin)
-                obj.prSampleOrigin = pollTime;
-            end
-            first = obj.prNextSample;
-            if obj.prSampleOrigin + first / rate > pollTime
+            [time, obj.prSampleOrigin, last] = teGazeSampleTimes( ...
+                obj.prSampleOrigin, obj.prNextSample, rate, pollTime);
+            if isempty(time)
                 gaze = [];
                 return
             end
-
-            % Calculate from the origin to avoid accumulating rounding error
-            % in POSIX timestamps. Check the next boundary directly in case
-            % subtraction rounded a whole interval down.
-            last = floor((pollTime - obj.prSampleOrigin) * rate);
-            if obj.prSampleOrigin + (last + 1) / rate <= pollTime
-                last = last + 1;
-            end
-            time = obj.prSampleOrigin + (first:last)' / rate;
 
             % The mouse reports only its current position. As before, use
             % that position for every sample due after a gap in polling.

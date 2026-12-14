@@ -281,12 +281,12 @@ classdef tePresenter < handle
         prKeyboardAssignment teCollection
         prActiveKeyboard = []
         prKB_empty = true
-        prKB_pressed
-        prKB_firstPress
-        prKB_firstRelease
+        prKeyboardRole
+        prKeyboardReplay
         prKB_lastPress
         prKB_lastRelease
         prQuitRequestLevel = 0
+        prReplayQuitLevel = 0
         % eye tracker
         prETDriftGridSize
         prETDriftPoints
@@ -4900,6 +4900,7 @@ classdef tePresenter < handle
         
         % keyboards
         function InitialiseKeyboards(obj)
+            obj.StopKeyboardReplay()
             % clear collection
             obj.Keyboards = teCollection('struct');
             obj.prKeyboardAssignment = teCollection('double');
@@ -5014,6 +5015,11 @@ classdef tePresenter < handle
                 obj.createKeyboardQueue(dev)
                 KbQueueStart(dev);
                 obj.prActiveKeyboard = dev;
+                obj.prKeyboardRole = assignedName;
+                obj.prKB_empty = true;
+                if ~isempty(obj.prKeyboardReplay)
+                    obj.prKeyboardReplay.Flush(GetSecs);
+                end
                 teEcho('Switched to the %s keyboard\n', assignedName);
                 obj.AddLog(...
                     'source',           'presenter',...
@@ -5023,152 +5029,103 @@ classdef tePresenter < handle
             end 
         end
         
+        function startTime = StartKeyboardReplay(obj, events, startTime)
+        % Replace response input with a timed script until StopKeyboardReplay.
+        % Each row gives seconds since startTime (GetSecs), role, key and down.
+        % The physical quit key remains available throughout a test.
+
+            if nargin < 3
+                startTime = [];
+            end
+            if ~isempty(obj.prKeyboardReplay)
+                error('tePresenter:ReplayRunning', 'Stop the current keyboard replay first.')
+            end
+            replay = teKeyboardReplay(events, startTime);
+            if ~all(ismember(string(events.role), string(obj.prKeyboardAssignment.Keys)))
+                error('tePresenter:UnknownRole', 'Assign each keyboard role before replay.')
+            end
+
+            % Keep the operator queue live if the task uses another keyboard.
+            operator = obj.prKeyboardAssignment('operator');
+            if operator ~= obj.prActiveKeyboard
+                obj.createKeyboardQueue(operator)
+                KbQueueStart(operator)
+            end
+            obj.KeyFlush
+            obj.prReplayQuitLevel = 0;
+            obj.prKeyboardReplay = replay;
+            startTime = replay.StartTime;
+            obj.AddLog('source', 'presenter', 'topic', 'keyboard_replay', ...
+                'data', 'synthetic_onset', 'getsecstime', startTime, ...
+                'eventcount', height(events))
+        end
+
+        function StopKeyboardReplay(obj)
+        % Discard pending input before returning control to the real keyboard.
+
+            if isempty(obj.prKeyboardReplay)
+                return
+            end
+            obj.KeyFlush
+            obj.prKeyboardReplay = [];
+            obj.AddLog('source', 'presenter', 'topic', 'keyboard_replay', ...
+                'data', 'synthetic_offset')
+        end
+
         function KeyFlush(obj)
+        % Clear both the last result and queued transitions up to this call.
+
             if isempty(obj.prActiveKeyboard)
                 error('No active keyboard has been set.')
-            else
-                KbQueueFlush(obj.prActiveKeyboard);
-                obj.prKB_empty = true;
             end
+            KbQueueFlush(obj.prActiveKeyboard);
+            if ~isempty(obj.prKeyboardReplay)
+                operator = obj.prKeyboardAssignment('operator');
+                if operator ~= obj.prActiveKeyboard
+                    KbQueueFlush(operator);
+                end
+                obj.prKeyboardReplay.Flush(GetSecs);
+            end
+            obj.prKB_empty = true;
         end
 
         function KeyUpdate(obj)
-        % query the keyboard queue, and get any key press events since the
-        % last check. In general, this wil be checked on each screen
-        % refresh. When a key is pressed, a timestamp is returned
-        % indiciating the onset time. 
-        %
-        % Once the buffer queried, check for particular special keys that
-        % perform useful actions (such as 'r' to recalib). These checks
-        % only happen when a session has started, so as to avoid
-        % registering keypress events during debugging etc.
-        
-            % if no active keyborad defined, give up. This shouldn't happen
-            % as the presenter shouldn't get this far without an active
-            % keyboard, but better to check 
+        % Read once per update. Tasks can query the result more than once.
+
             if isempty(obj.prActiveKeyboard)
                 return
             end
-            
-%             % keyboard input can be disabled (mostly for testing purposes)
-%             if obj.DisableKeyboard
-%                 return
-%             end
-            
-                % query keyboard queue, store resulst and timestamps in private
-                % variables
-                [obj.prKB_pressed, obj.prKB_firstPress,...
-                    obj.prKB_firstRelease, obj.prKB_lastPress,...
-                    obj.prKB_lastRelease] = KbQueueCheck(obj.prActiveKeyboard);
-                % set keyboard empty flag to false
-                obj.prKB_empty = false;
+            [obj.prKB_lastPress, obj.prKB_lastRelease, realQuit] = obj.readKeyboard();
+            obj.prKB_empty = false;
 
-                if obj.FullDebugOutput
-                    if obj.prKB_pressed
-                        keyNames_current = KbName(obj.prKB_pressed);
-                        keyNames_old = KbName(obj.prKB_lastPress);
-                        % put previous key names into cell if not already
-                        % in one
-                        if ~iscell(keyNames_old)
-                            keyNames_old = {keyNames_old};
-                        end
-                        if ~iscell(keyNames_current)
-                            keyNames_current = {keyNames_current};
-                        end
-                        % display current key
-                        if ~isempty(keyNames_current)
-                            teEcho('[tePresenter.KeyUpdate]: Key pressed\n');
-                            teEcho('\t%s\n', keyNames_current{:});
-                        end
-                        % display last key pressed
-                        if ~isempty(keyNames_old)
-                            teEcho('[tePresenter.KeyUpdate]: Previous key pressed\n');
-                            teEcho('\t%s\n', keyNames_old{:});                    
-                        end
-                    end
-                end     
-            
-        % check for special keys, and process accordingly...
-        
-            % if session is not started yet, give up
-            if ~obj.prSessionStarted, return, end
-            
-            % quit request - by default this is 'q' and needs to be pressed
-            % twice, so as to avoid accidental keypresses
-            if obj.KeyPressed(obj.KB_QUIT)
-                
-                % update the quit request level:
-                %   0 = do nothing
-                %   1 = present message indicating that another keypress
-                %       will end the session
-                %   2 = actually quit
-                obj.prQuitRequestLevel = obj.prQuitRequestLevel + 1;
-                
-                % process quit request level
-                switch obj.prQuitRequestLevel
-                    
-                    case 1
-                        % present message
-                        teTitle(sprintf('Quit Requested. Press %s a second time to confirm',...
-                           obj.KB_QUIT));
-                        teLine;
-                        % send event
-                        obj.AddLog(...
-                            'source',   'presenter',...
-                            'topic',    'housekeeping',...
-                            'data',     'FIRST_QUIT_REQUEST')                          
-                        
-                    case 2
-                        % actually quit
-                        teTitle('Quitting, waiting for tasks to finish...');
-                        teLine;
-                        % set exit trial now flag, which all tasks should
-                        % respect. this will cause any loops to exit. If
-                        % tasks don't respect this flag then we have to
-                        % wait until the end of the current trial before a
-                        % quite will happen
-                        obj.ExitTrialNow = true;
-                        % send event
-                        obj.AddLog(...
-                            'source',   'presenter',...
-                            'topic',    'housekeeping',...
-                            'data',     'SECOND_QUIT_REQUEST')                           
-                end
-                
+            if obj.FullDebugOutput && any(obj.prKB_lastPress)
+                disp(KbName(obj.prKB_lastPress))
             end
-            
-            % check for pause request    
-            if obj.KeyPressed(obj.KB_PAUSE)
-                ov = obj.PauseRequested;
-                obj.PauseRequested = ~obj.PauseRequested;
-                if obj.PauseRequested && ~ov
-                    teTitle('Pause requested, waiting for trial to end...'); teLine
-                elseif ~obj.PauseRequested && ov
-                    teEcho('Pause request cancelled\n');
-                end
+            if obj.prSessionStarted
+                obj.processKeyboardCommands(realQuit)
             end
-            
-            % check for calib request    
-            if obj.KeyPressed(obj.KB_ET_RECALIBRATE)
-                ov = obj.CalibRequested;
-                obj.CalibRequested = ~obj.CalibRequested;
-                if obj.CalibRequested && ~ov && ~obj.Paused
-                    teTitle('Recalibration requested, waiting for trial to end...'); teLine
-                elseif ~obj.CalibRequested && ov
-                    teEcho('Recalibration request cancelled\n');
-                end
-            end
-            
-            % check for attention grabber
-            if obj.KeyPressed(obj.KB_ATTGRAB_A)
-                obj.PlayAuditoryAttentionGetter
-            end
-            if obj.KeyPressed(obj.KB_ATTGRAB_V)
-                obj.PlayVisualAttentionGetter
-            end
-            
         end
-        
+
+        function down = KeyHeld(obj, keyName, sampleTimes)
+        % Read one key without consuming pending presses or releases.
+        % Optional sample times use GetSecs. Live input repeats the current
+        % state because PTB cannot reconstruct a past hold from KbCheck.
+
+            if nargin < 3
+                sampleTimes = GetSecs;
+            end
+            code = KbName(char(keyName));
+            if ~isscalar(code)
+                error('tePresenter:KeyHeld', 'Supply a single unambiguous key name.')
+            end
+            if isempty(obj.prKeyboardReplay)
+                [~, ~, keys] = KbCheck(obj.prActiveKeyboard);
+                down = repmat(keys(code) ~= 0, size(sampleTimes));
+            else
+                down = obj.prKeyboardReplay.Held(obj.prKeyboardRole, code, sampleTimes);
+            end
+        end
+
         function [pressed, when, duration] = KeyPressed(obj, keyName)
             if nargin == 1
                 keyName = [];
@@ -5186,33 +5143,36 @@ classdef tePresenter < handle
         end
         
         function [pressed, when, duration] = KeyQuery(obj, keyName, event)
+        % Return PTB event time and elapsed seconds since that event.
+        % Release-only polls are valid even if no key went down in this poll.
+
             if isempty(obj.prActiveKeyboard)
                 error('No active keyboard has been set.')
             end
-            % if the key buffer is empty, return
+            pressed = false;
+            when = [];
+            duration = [];
             if obj.prKB_empty
-                pressed = false;
-                when = [];
-                duration = [];
                 return
             end
-            % if passed with no arg, return whether any key was pressed
-            if isempty(keyName) && obj.prKB_pressed
-                pressed = true;
-                % return most recent timestamp of a keypress
-                valPress = obj.(event) > 0;
-                when = min(obj.(event)(valPress));
-            elseif ~isempty(keyName) && obj.prKB_pressed
-                keyIdx = KbName(keyName);
-                pressed = obj.(event)(keyIdx) ~= 0;
-                when = obj.(event)(keyIdx);
-            else
-                pressed = false;
-                when = [];
+
+            times = obj.(event);
+            if ~any(times)
+                return
             end
-            duration = teGetSecs - when;
+            if isempty(keyName)
+                % Retain the earliest of the per-key last times for any key.
+                when = min(times(times > 0));
+            else
+                when = times(KbName(keyName));
+            end
+            pressed = when ~= 0;
+            if nargout > 2 && any(pressed)
+                duration = GetSecs - when;
+                duration(~pressed) = nan;
+            end
         end
-         
+
         % lists
         function [comp, map, taskKey, trialCounter] =...
                 CompileList(obj, val, level, trialCounter, numSamples,...
@@ -5993,6 +5953,7 @@ classdef tePresenter < handle
             if obj.ExitTrialNow
                 obj.ExitTrialNow = false;
                 obj.prQuitRequestLevel = 0;
+                obj.prReplayQuitLevel = 0;
             end
             
             % clear AOIs
@@ -6559,6 +6520,11 @@ classdef tePresenter < handle
             % stop diary
             diary off
             obj.FlushBuffer;
+            % The last keyboard gaze samples still belong to the replay.
+            if ~isempty(obj.prKeyboardReplay)
+                obj.StopKeyboardReplay()
+                obj.Tracker.Log = obj.Log;
+            end
             obj.Tracker.Save
         end
         
@@ -8731,6 +8697,108 @@ classdef tePresenter < handle
     
     methods (Access = private)
 
+        function [lastPress, lastRelease, realQuit] = readKeyboard(obj)
+        % Both sources report PTB seconds. During replay only real quit
+        % requests pass through, including from a separate operator keyboard.
+
+            realQuit = false;
+            [~, ~, ~, lastPress, lastRelease] = KbQueueCheck(obj.prActiveKeyboard);
+            if isempty(obj.prKeyboardReplay)
+                return
+            end
+
+            quit = KbName(obj.KB_QUIT);
+            physicalQuit = lastPress(quit);
+            operator = obj.prKeyboardAssignment('operator');
+            if operator ~= obj.prActiveKeyboard
+                [~, ~, ~, operatorPress] = KbQueueCheck(operator);
+                physicalQuit = max(physicalQuit, operatorPress(quit));
+            end
+            [lastPress, lastRelease] = obj.prKeyboardReplay.Poll(obj.prKeyboardRole, GetSecs);
+            realQuit = physicalQuit > 0;
+            lastPress(quit) = max(lastPress(quit), physicalQuit);
+        end
+
+        function processKeyboardCommands(obj, realQuit)
+        % Apply session shortcuts to the same poll that tasks can query.
+
+            % quit request - by default this is 'q' and needs to be pressed
+            % twice, so as to avoid accidental keypresses
+            if obj.KeyPressed(obj.KB_QUIT)
+
+                % A script must never supply the second half of a physical
+                % confirmation, or leave a live quit request behind.
+                if isempty(obj.prKeyboardReplay) || realQuit
+                    obj.prQuitRequestLevel = obj.prQuitRequestLevel + 1;
+                    level = obj.prQuitRequestLevel;
+                else
+                    obj.prReplayQuitLevel = obj.prReplayQuitLevel + 1;
+                    level = obj.prReplayQuitLevel;
+                end
+                switch level
+
+                    case 1
+                        % present message
+                        teTitle(sprintf('Quit Requested. Press %s a second time to confirm',...
+                           obj.KB_QUIT));
+                        teLine;
+                        % send event
+                        obj.AddLog(...
+                            'source',   'presenter',...
+                            'topic',    'housekeeping',...
+                            'data',     'FIRST_QUIT_REQUEST')
+
+                    case 2
+                        % actually quit
+                        teTitle('Quitting, waiting for tasks to finish...');
+                        teLine;
+                        % set exit trial now flag, which all tasks should
+                        % respect. this will cause any loops to exit. If
+                        % tasks don't respect this flag then we have to
+                        % wait until the end of the current trial before a
+                        % quit will happen
+                        obj.ExitTrialNow = true;
+                        % send event
+                        obj.AddLog(...
+                            'source',   'presenter',...
+                            'topic',    'housekeeping',...
+                            'data',     'SECOND_QUIT_REQUEST')
+                end
+
+            end
+
+            % check for pause request
+            if obj.KeyPressed(obj.KB_PAUSE)
+                ov = obj.PauseRequested;
+                obj.PauseRequested = ~obj.PauseRequested;
+                if obj.PauseRequested && ~ov
+                    teTitle('Pause requested, waiting for trial to end...'); teLine
+                elseif ~obj.PauseRequested && ov
+                    teEcho('Pause request cancelled\n');
+                end
+            end
+
+            % check for calib request
+            if obj.KeyPressed(obj.KB_ET_RECALIBRATE)
+                ov = obj.CalibRequested;
+                obj.CalibRequested = ~obj.CalibRequested;
+                if obj.CalibRequested && ~ov && ~obj.Paused
+                    teTitle('Recalibration requested, waiting for trial to end...'); teLine
+                elseif ~obj.CalibRequested && ov
+                    teEcho('Recalibration request cancelled\n');
+                end
+            end
+
+            % check for attention grabber
+            if obj.KeyPressed(obj.KB_ATTGRAB_A)
+                obj.PlayAuditoryAttentionGetter
+            end
+            if obj.KeyPressed(obj.KB_ATTGRAB_V)
+                obj.PlayVisualAttentionGetter
+            end
+
+        end
+
         function createKeyboardQueue(obj, dev)
         % SwitchKeyboard and interactive assignment can use several devices.
 
@@ -8761,6 +8829,9 @@ classdef tePresenter < handle
                 end
             end
             obj.prKeyboardQueues = [];
+            obj.prKeyboardReplay = [];
+            obj.prKeyboardRole = [];
+            obj.prKB_empty = true;
             obj.prActiveKeyboard = [];
 
             if ~isempty(obj.prWindowPriority)

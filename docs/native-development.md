@@ -2,7 +2,9 @@
 
 [Development handover](index.md) · [Test evidence](evidence/README.md#native-internal-runs)
 
-Use a fresh MATLAB R2026a desktop. On the development Mac, run
+Reuse the shared MATLAB R2026a development desktop when available. Check
+its paths with `which tePresenter` and `which Screen`. To initialise a fresh
+desktop on the development Mac, run
 
 ```matlab
 cd(fullfile(getenv('HOME'), 'codex', 'TaskEngine2-dev'))
@@ -56,16 +58,16 @@ if in doubt. Do not save a path containing multiple checkouts.
 
 ## Checking a change
 
-Run these seven test files from the checkout root. The 15 tests cover frame
+Run these eight test files from the checkout root. The 19 tests cover frame
 timing, log indexing, file discovery, registry validation, trial construction
-and diagnostics, including collection handle cleanup. They do not require
-opening presentation windows.
+and diagnostics, including collection handle cleanup and keyboard replay.
+The replay tests use PTB key names. No presentation windows are needed.
 
 ```matlab
 results = runtests({'tests/test_teFrameTiming.m', 'tests/test_teLogIndex.m', ...
     'tests/test_teFindFile.m', 'tests/test_teRegistryValidate.m', ...
     'tests/test_teTrial.m', 'tests/test_teDiagnostics.m', ...
-    'tests/test_teCollectionResources.m'});
+    'tests/test_teCollectionResources.m', 'tests/test_teKeyboardReplay.m'});
 assert(all([results.Passed]))
 ```
 
@@ -191,6 +193,87 @@ are in `ptb-native/TEDev1797280401015` on the Mac.
   22 at the presenter-reported rate. All 45 AOI timestamps matched.
   The 15 unit tests and GEN2020 diagnostics passed. Code Analyzer reported
   no issues in either changed MATLAB file.
+
+## Checking keyboard replay
+
+Use the development desktop with PTB on the path. Run
+[manual_keyboard_replay](../tests/manual_keyboard_replay.m) with only the
+laptop panel and built-in keyboard active. Keep the keyboard idle. Each run
+needs a new directory outside study data.
+
+```matlab
+manual_keyboard_replay(tempname)
+```
+
+For a scripted trial, prepare the presenter as usual and choose a synthetic
+tracker folder. Use the active role exactly as assigned. The initial role
+is `default`, even when all three names share one physical device. Here is
+an example for an already started session.
+
+```matlab
+pres.SwitchKeyboard('participant')
+seconds = [0.30; 0.42];
+role = ["participant"; "participant"];
+key = ["f"; "f"];
+down = [true; false];
+events = table(seconds, role, key, down);
+startTime = pres.StartKeyboardReplay(events);
+% Run the trial here. It should poll through KeyUpdate or RefreshDisplay.
+pres.StopKeyboardReplay()
+```
+
+- [teKeyboardReplay](../teKeyboardReplay.m) expects ordered nonnegative
+  seconds, assigned roles, unambiguous PTB key names and logical down flags.
+  An optional second input to `StartKeyboardReplay` sets the origin in
+  `GetSecs` seconds. For example, use the second output of `RefreshDisplay`
+  for a response relative to a flip. A late poll retains the scheduled
+  timestamp. Use `teGetSecs(when)` to compare it with TE log times.
+- Each poll retains the last press and release per key. Repeated queries
+  see the same result until the next update or flush. The any-key time is
+  the earliest of those per-key times. The third output is the age of the
+  event at query time. `KeyHeld` reads state without consuming transitions.
+- `KeyFlush` and role switches clear the previous result and discard
+  transitions already due. A held key stays held. Schedule responses after
+  the relevant switch and flush, including the flush in `StartSession`.
+  `RefreshDisplay('noKeyUpdate')` leaves queued transitions pending.
+- Replay ignores live responses except the quit key on the active or
+  operator device. The session checks for two quit requests in separate
+  polls from the same source, live or scripted. Tasks must still poll
+  and honour `ExitTrialNow`. Direct calls to PTB bypass TE replay.
+- Playback stays selected after the final transition. Stop explicitly or
+  let `EndSession` stop it after the last gaze update. Keep the input table
+  with your test files. The saved log marks synthetic onset and offset and
+  records the clock origin and event count, without storing the whole script.
+- `teEyeTracker_keyboard(pres)` works in functions. Existing no-argument
+  scripts can use the workspace presenter. During replay the tracker checks
+  Space at each sample even across a long poll gap. Live input can only
+  repeat the latest observation across the gap.
+
+### Internal panel results on 14 December 2026
+
+The shared MATLAB R2026a desktop was process 3159 with native PTB 3.0.22.4.
+Logs are under `~/codex/ptb-native/TEDev1797280401015` in the folders below.
+
+- `KbBefore1797281678117` at `1c38ac9` and `KbQuery1797281810165` used
+  controlled PTB queue results. A 250 ms old press returned about 1.8 billion
+  seconds before and 251 ms afterwards. A lone release was missed before
+  and had an age of 101 ms afterwards. A press alone no longer counts as
+  an any-key release.
+- `SpaceBefore1797281843847` and `SpaceAfter1797281905758` used controlled
+  Space states. Thirty rapid polls while held and again while released
+  returned zero samples in each block before and ten in each afterwards.
+- `KbAbort1797282087623` injected queue results at the PTB boundary. The
+  presenter ignored a physical response key and needed two physical quit
+  events even after one scripted quit. A second hardware keyboard and
+  hand-operated quit presses remain untested.
+- `KbFinal1797282105175` passed all 19 unit tests and the native scripted
+  session. It checked role filtering, pause, double quit, flush, independent
+  releases, held gaze across a gap, AOI timestamps and 16 saved replay
+  markers. The ordinary session matched the baseline's 58 log rows under
+  the [session comparison](../tests/compare_resource_sessions.m), including
+  the event registry, lists, 60 frames, 40 timing columns and four frame
+  state fields. The mouse check matched all 44 AOI timestamps. Code Analyzer
+  reported no new issues. These checks do not establish physical timing.
 
 ## Keeping changes separate
 
