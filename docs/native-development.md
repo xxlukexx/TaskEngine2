@@ -58,7 +58,7 @@ if in doubt. Do not save a path containing multiple checkouts.
 
 ## Checking a change
 
-Run these nine test files from the checkout root. The 23 tests cover frame
+Run these ten test files from the checkout root. The 27 tests cover frame
 timing, log indexing, file discovery, registry validation, trial construction
 and diagnostics, including collection cleanup and keyboard and gaze replay.
 The replay tests use PTB key names. No presentation windows are needed.
@@ -68,7 +68,7 @@ results = runtests({'tests/test_teFrameTiming.m', 'tests/test_teLogIndex.m', ...
     'tests/test_teFindFile.m', 'tests/test_teRegistryValidate.m', ...
     'tests/test_teTrial.m', 'tests/test_teDiagnostics.m', ...
     'tests/test_teCollectionResources.m', 'tests/test_teKeyboardReplay.m', ...
-    'tests/test_teGazeReplay.m'});
+    'tests/test_teGazeReplay.m', 'tests/test_teAOIFollower.m'});
 assert(all([results.Passed]))
 ```
 
@@ -390,6 +390,300 @@ Before lab rollout, check the physical Tobii display area and calibration
 with known centre and peripheral targets, with limits set before each run.
 The simulation checks software coordinates. It cannot establish physical
 accuracy or predict how a live gaze-contingent session will progress.
+
+## Following active AOIs
+
+For a test participant that responds to task state, choose this mode before
+the first gaze poll. Scripts continue to use the normal presenter, tracker
+and AOI methods.
+
+```matlab
+tracker = teEyeTracker_replay(120);
+tracker.FollowAOIs(.22, .45, .02)
+pres.EyeTracker = tracker;
+```
+
+[teAOIFollower](../teAOIFollower.m) starts at the centre. It holds the
+previous location for the response latency (220 ms here), then looks at
+the newest active AOI. With several active AOIs it cycles through the
+remaining rectangles in collection order every 450 ms. The final argument
+sets the maximum deterministic offset on each axis as a fraction of the
+rectangle's size. Zero selects its exact centre. The variation uses sample
+indices so it leaves MATLAB's random stream alone. The default settings
+are 180 ms, 450 ms and zero offset. With no active target the observer
+looks at the centre, including during passive videos. These are test inputs,
+not a model of attention or an independent check of where stimuli appeared.
+
+The follower reads AOIs when polled. It can miss an AOI that appears and
+disappears entirely between polls. It uses task coordinates, converts back
+to full-display coordinates and passes samples through normal storage so
+window limits apply once. `Notepad.FollowAOIs` records the parameters.
+Use a fixed rate and a new tracker when switching source. This continuous
+mode has no end of trace. An initially inactive AOI stays inactive in this
+mode even though a normal `teAOI.Reset` would enable it. GAP registers its
+peripheral AOI before presenting that stimulus.
+
+### GEN2020 ET test
+
+Use a private working copy of the lab `tasks` and `batteries/gen2020_et`
+directories, with the media and saved registry. The shared task checkout
+alone lacks the lab variants and materials. TE can write stimulus caches.
+Keep the backup read-only. Add the Mac's `ettools` directory for the
+posthoc calibration calculations. Run the tests on the internal panel
+from the native development desktop. Use new output directories.
+
+```matlab
+manual_gen2020_et(root, tempname, true, true)
+folder = tempname;
+manual_gen2020_et(root, folder, false, false)
+result = check_gen2020_et(folder);
+```
+
+The first call tests one GAP and one visual-search trial and exercises
+the video skip for each of the three video tasks. The second runs the
+entire registered list. The fourth argument selects video skipping.
+[The test presenter](../tests/teGen2020Probe.m) uses TE replay to press
+Tab at the speech-picture instruction gate and optionally after video
+startup. It reports trial onsets in `progress.log` and raises an error if
+keyboard polling continues more than 240 seconds into one trial.
+
+[The runner](../tests/manual_gen2020_et.m) retains the saved task lists,
+loads the staged lab functions, remaps paths and runs `ExecuteList`. It
+uses a synthetic ID, English stimuli, log relay only, muted playback,
+skipped sync tests, a fixed seed, the virtual 24-inch 16:9 geometry and
+33.7 by 27 cm limits. It skips the participant dialog and initial physical
+calibration and stops on errors. The full run includes the lab's scheduled
+posthoc points. Those points do not measure physical accuracy with a
+synthetic observer. [The checker](../tests/check_gen2020_et.m) reads the
+saved session and compares trial order, requested GAP side and visual
+search first looks with the raw samples.
+
+### GEN2020 ET findings on 14 December 2026
+
+On the Mac the working root was `~/codex/ptb-native/TEDev1797280401015`.
+The staged lab tree was `GenAOI1797283543623`. The saved lab registry,
+181 media files and 16 visual-search AOI files matched the lab backup by
+SHA-256. The registry includes emotion trials and three speech pictures
+that the standalone spreadsheet does not reproduce. Three trial functions
+differ from the shared baseline at `47139a7` after line ending normalisation,
+namely GAP, popout and speechpic. This run used the lab copies.
+
+`GenBattery1797283895789/output` contains the full run in native R2026a
+with both screens drawn on the internal panel. The saved trial order matched
+all 90 planned items. All five videos ran to their natural end, followed by
+a warning from StopStim that playback had already stopped. The MATLAB run
+completed and the saved files reopened. A Windows console encoding error
+only affected echoing the final banner after the run. The verification
+log is in `GenVerify1797284704152`.
+
+- At 120 Hz the tracker saved 94,605 synthetic gaze rows and three posthoc
+  measurements. The session contained 613 event rows, including 60 each
+  for central gaze, peripheral gaze and GAP offset. No trial row had an
+  `ev_*` field. Investigate event propagation separately.
+- GAP marked all 60 trials valid. The first lateral sample after peripheral
+  onset was on the requested side in all 60. Median latency was 224.3 ms
+  from the task marker. Median task SRT was 242.2 ms to the reward command.
+  Neither measure validates physical display or eye tracker timing.
+- Visual search visited five of eight AOIs on every trial. All 16 first
+  looks matched the raw matrices. All 16 rows set `no_looks_to_any_item`
+  to true despite a look. The branch in `vissearch_ox_trial.m` sets the
+  flag when **any** first look exists. Leave historical data unchanged.
+- Six popout trials, three emotion videos, 50 faces, dollhouse and three
+  speech pictures completed. The speech pictures each lasted about 60 s,
+  with nine low and three high beep markers in total.
+- In the separate `GenSkipConfirm1797284767031` test, TE logged three
+  synthetic Tab deliveries and video durations of 0.423–0.432 seconds,
+  yet all three rows stored `skipped = false`. In `video_trial.m` the
+  blanking refresh polls the keyboard before the flag is recorded. Check
+  the probe's `synthetic_tab` markers when testing skips. Both this issue
+  and the visual-search flag belong to the task code. No lab files or
+  shared task sources were changed.
+
+The final check in `GenFinal1797284825428` passed 27 tests, reopened the
+full session and repeated the five-trial check with recorded Tab deliveries.
+
+### GEN2020 task reporting fixes
+
+The original observations above describe the unmodified lab tasks. The Windows
+and Mac TaskEngineTasks working copies based on `47139a7` now set
+`no_looks_to_any_item` from the absence of a first look and capture the Tab
+response before the blanking flip polls the keyboard. The shared versions are
+`vissearch_ox.0002_20261214` and `video.0003_20261214`. The old search version
+used text '1' with a numeric format, producing 0049. Video callers keep their
+own version labels, so record the shared checkout revision as well. No lab
+files, existing data, stimulus timing or field names changed.
+
+On the same Mac, `TaskFix1797285039971` overlaid the four changed files on a
+copy of the lab staging tree. `FixSkip1797285050938` recorded three Tab skips
+(emotion, 50 faces, dollhouse) with quit false. In `VerifyReports1797285126229`
+all 16 first looks and flags matched the raw AOI matrices. Centre-only gaze
+gave zero hits, label `none` and a true no-look flag. A 40.840 s emotion video
+finished with both flags false. Code Analyzer added no notices. The separate
+finite-duration expression in video_trial subtracts current time from onset.
+Review it before using duration caps. Changing playback length was outside
+this reporting fix.
+
+### GEN2020 gaze and event comparisons
+
+1. **Gaze.** Preserve the existing 33 columns with x/y relative to the drawing
+   window. When limits are off the window occupies the display. Feed the same
+   coordinates to online AOIs. Before the port, dev-v1 stored adjusted samples
+   but returned the original values. Both copies now assign
+   `gaze = obj.StoreNewGaze(gaze)`. Verify the SDK display area with physical
+   targets before lab rollout. Never rescale an old buffer by default.
+2. **Events.** Keep ordered event rows authoritative. The
+   [shared trial variable checks](#comparing-shared-trial-variables)
+   below cover the subsequent fix and its effect on saved fields.
+
+`GenAuditFinal1797285432073/verifySavedGen.m` and its log compare the saved
+synthetic run offline. Invert the centred transform using a 24-inch 16:9
+display and a 33.7 by 27 cm window to model full-display input. With limits
+off all values passed through unchanged. With limits on the original 94,605
+rows were recovered within 1.2e-16, with the other 29 columns unchanged.
+Replaying adjusted samples through teAOI matched all 16 search matrices.
+Using display coordinates with the same task AOIs changed membership on
+1,728 of 3,899 samples and reduced total distinct item visits from 80 to 48.
+First looks happened to agree. From GAP peripheral onset to the saved reward
+command, the peripheral AOI registered hits on 60/60 adjusted traces and
+0/60 display traces. The replay holds the observation interval fixed. It
+cannot establish live timeout rates or past participant outcomes.
+
+In `GenEvt1797285374689` the presenter retained the original hstruct. The
+lowercase conversion in teReadyForTrial made a new one. SendEvent wrote
+`ev_GAP_PS_GAZE` only to the original. Sending twice retained the last
+timestamp there. A cell payload created no field. Of 613 saved event rows,
+612 matched the 90 trial GUIDs and the other was session SYNC. All 180
+GAP timestamps checked against `psonloc`, `csgazeloc` and `troffloc` matched
+exactly. The absence of trial fields alone does not imply lost markers.
+
+## Comparing shared trial variables
+
+For ordinary TE trials, ExecuteList normalises the compiled input names
+once, then gives the task and CurrentVariables the same hstruct.
+Use `[pres, vars, task] = teReadyForTrial(varargin{:})` and pass that handle
+through nested tasks. Calling `structFieldsToLowercase(vars)` again makes
+a separate object. The shared task checkout removes that second conversion
+in GAP, GAP EEG, image, antisaccade, ms and vissearch2. Preserve any lab
+differences when applying this small edit. The shared versions are GAP 4,
+image 2, antisaccade 3, ms 2 and vissearch2 3.
+
+AddLog still snapshots output fields in lowercase. Do not use names that
+differ only by case. Preserve `ev_*` for TE. Each scalar marker field holds
+the last timestamp for its label. Repeats and cell payloads are available
+in the ordered log relay. A task returning multiple rows must decide which
+fields to include in each snapshot. TE does not copy markers between rows.
+A new struct returned by a task can omit markers from the shared handle.
+
+### Repeat the comparison
+
+Use a private copy of the [GEN2020 staging tree](#gen2020-et-test) with the
+shared foodpref folder added. Both trees should have the same media, battery
+and reporting fixes. The test uses the real foodpref function with three
+visual search PNGs as test stimuli, limits off and a simulated left response.
+[The runner](../tests/manual_trial_variables.m) also calls the five-trial
+GEN2020 smoke test, with sync tests disabled and synthetic Tab presses.
+[The example trial](../tests/teVariableTrial.m) exercises a discarded nested
+return and two output rows. [The probe](../tests/teTrialVariableProbe.m)
+schedules the food response. Standalone inputs, ECK conversion and duplicate
+names are checked before the session starts.
+
+In the development desktop include the tests and ettools on the path.
+For the control use the original GAP and image sources. Place the two
+original files tePresenter.m and teReadyForTrial.m from `f8768e9` in
+`baseRoot/source` alongside copies of assets, event_relays and zxing.
+For the candidate, use the dev checkout and a second copy of those tasks
+with the extra conversions removed. The runner prints the resolved paths.
+Use new output directories for both runs. The saved files alone suffice
+to repeat [the comparison](../tests/compare_trial_variables.m).
+
+```matlab
+dev = pwd;
+before = tempname;
+after = tempname;
+cd(fullfile(baseRoot, 'source'))
+try
+    manual_trial_variables(baseRoot, before)
+catch err
+    cd(dev)
+    rethrow(err)
+end
+cd(dev)
+manual_trial_variables(updatedRoot, after)
+result = compare_trial_variables(before, after);
+```
+
+### Results on 14 December 2026
+
+The Mac session tree contains `TrialBase1797286318221` and
+`TrialTasks1797286530800` as the two task roots. The engine-only run
+`TrialEngine1797286481359` recovered foodpref and video markers. GAP and
+visual search still returned copies until the separate GAP and image edits.
+
+The final paired outputs were `TrialBaseline1797286802102/output` and
+`TrialFinal1797286752853/output`. All nine rows retained their original
+fields. The 41 event records had the same labels, order and trial ownership.
+All 32 populated marker timestamps matched the corresponding event within
+their own run. The control had none. Response, GAP validity, visual search
+first look and three video skips agreed. Session IDs, real clock readings,
+latencies and gaze durations are run-specific. These are functional checks.
+
+Foodpref now inherits fixation, waitforkeypress, skipped, quit, image_onset,
+image_offset and image_duration from image_trial. Its three analysis markers
+were present in temporal order. All 27 unit tests passed. Test the remaining
+task variants and callers of image_trial individually before rollout.
+
+## GEN2020 review status
+
+On 14 December 2026 we checked the lab engine against its recorded base
+`8cbb267` and the 77 top-level task MATLAB files in the lab task folders
+against the shared import `47139a7`. This is a source review. The lab
+battery registry and stimuli were staged for testing only. Leave the
+backup at `N:\gen2020` unchanged.
+
+**Covered in development.** The presenter now flushes relays before saving,
+handles invalid gaze graphics and missing error details, and snapshots
+batched results. The Tobii return value and the shared trial handle have
+separate tests above. The registry loader, numeric trial numbers and log
+helpers already have equivalents in the development tree. Keep the newer
+indexed log code. The battery argument to tePackage is present, though
+its lm_tools source path still differs from the lab installation.
+
+**Engine work still open**
+
+- Test task changes at the end of a list, including a final pair from the
+  same task. The presenter currently tests `i == endItem - 1`. The lab
+  tests `i == endItem`. Check resource preparation and task onset and
+  offset records before adopting either policy.
+- Exercise an interrupted trial returning multiple rows. The lab recovers
+  partial results from CurrentVariables and puts error details on each row.
+  Development logs trial_error separately. The successful two-row probe
+  does not cover this failure path or an hstruct wrapping an array.
+- Decide whether to add the lab's separate fixation_log_data record and
+  return values. The restored fixation markers do not generate this row.
+- Review EEG dispatch order, numeric marker filtering, delivery failures,
+  heartbeat timing, test markers and the HWB and RobBinary relay variants
+  with the actual hardware. The lab's serial settings are device specific.
+
+**Task changes deferred to full testing.** These eight files differed in
+the original comparison. The shared task commit `39a450e` covers the flag
+fixes and redundant variable conversions. It does not import the following
+lab-specific changes. Running the lab versions does not validate the
+equivalent shared tasks.
+
+| Task | Compare before porting |
+|---|---|
+| GAP | Explicit trial, gaze, stimulus and reward times alongside event fields |
+| Popout | Trial setup and when the background song stops |
+| Speechpic | Instructions, beep spacing and markers, 60 versus 30 seconds |
+| Resting pond | Timeout direction, paired clean intervals and final offset |
+| Face ERP | Very short fixation, face and blank durations |
+| Auditory steady state | Started trains, actual offsets, validation and cleanup |
+| Auditory gating 2 | Per-sound rows, incomplete trains and cleanup |
+| Tactile gating | Pulse and marker timing, row resets and device cleanup |
+
+Other checks include physical Tobii calibration, initially inactive live AOIs
+and the active-session window limit change. The shared video duration cap is
+a separate issue from the corrected Tab flag.
 
 ## Keeping changes separate
 

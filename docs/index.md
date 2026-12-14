@@ -33,9 +33,12 @@ TE banner still says 0.91 Beta. The branch name describes work towards v1.
 **Tobii gaze port tested on 14 December 2026.** The
 [stored gaze and AOI checks](native-development.md#checking-tobii-window-coordinates)
 passed with simulated input. Check the physical display area before lab
-rollout. Investigate `CurrentVariables` and missing `ev_*` fields separately.
+rollout. The [trial variable comparison](native-development.md#comparing-shared-trial-variables)
+covers `CurrentVariables` and the restored `ev_*` fields.
 
-Steps 1–3 are complete. Use step 4 for broader battery comparisons.
+Steps 1–5 have passed their targeted checks. Keep the remaining task
+runs for full testing. See [GEN2020 review status](native-development.md#gen2020-review-status)
+for outstanding engine decisions and the eight lab task differences.
 Reuse the Mac's shared MATLAB R2026a desktop when available. The last
 session was `TEDev1797280401015`. Check the session and paths before use.
 
@@ -55,14 +58,20 @@ session was `TEDev1797280401015`. Check the session and paths before use.
    window. Check this before interpreting results from tasks that switch
    limits, especially foodpref and vissearch2. Motion or contrast driven
    gaze remains optional.
-4. **Run GEN2020 with repeatable inputs.** Check the lab battery and task
-   versions against `TaskEngineTasks` at `47139a7`. Establish a repeatable
-   baseline, then vary one change at a time. Compare stored gaze and online
-   AOI decisions with window limits on and off. The Tobii change above
-   has passed fixed-input checks. Compare trial outcomes, row counts, event
-   timestamps and fields. Revisit `CurrentVariables` and missing `ev_*`
-   fields, task transitions, EEG failure handling and the held lab task edits
-   separately. Keep the lab backup at `N:\gen2020` unchanged.
+4. **AOI following and full GEN2020 ET run complete.** The
+   [runner and results](native-development.md#following-active-aois)
+   cover all 90 lab trials and a separate video-skip test. All 60 GAP
+   trials were valid. The [two reporting fixes](native-development.md#gen2020-task-reporting-fixes)
+   passed a separate test in the shared TaskEngineTasks working copies.
+   Keep the original lab staging tree and results as the baseline.
+5. **Shared trial variables passed the short comparison.** Nine output
+   rows and 41 events agreed on order. All 32 marker timestamps matched.
+   At full testing include image callers, GAP EEG, antisaccade, ms and
+   vissearch2. Use TaskEngineTasks at `39a450e` for these changes. Do not
+   use the unmodified lab copies to assess the final GAP or image behaviour.
+   Audit the live reset of initially inactive AOIs separately.
+   Keep task transitions, EEG failure handling and held lab changes separate.
+   Leave the lab backup at `N:\gen2020` unchanged.
 
 ## What has run
 
@@ -90,12 +99,12 @@ session was `TEDev1797280401015`. Check the session and paths before use.
 - **Shared task source.** The companion `TaskEngineTasks` repository starts
   at `47139a7` on `main`. Copies are in `~/codex/TaskEngineTasks` on the Mac
   and `TaskEngineTasks` in the Windows workspace. No remote is configured.
-  All 211 MATLAB files match the [inventory](evidence/source_inventory.csv).
+  All 211 MATLAB files at import matched the [inventory](evidence/source_inventory.csv).
+  Commit `39a450e` updates 15 source and version files in both copies.
   The repository records material paths, sizes and selected hashes. Keep
   study assets external and stage them separately before running a battery.
 - **GEN2020.** [Gaze display and diagnostic checks](native-development.md#checking-lab-diagnostics)
-  passed. The lab changes to trial variables, Tobii coordinates, EEG,
-  task transitions and individual paradigms still need separate review.
+  passed. See the [remaining engine and task work](native-development.md#gen2020-review-status).
 
 ## Next experiment
 

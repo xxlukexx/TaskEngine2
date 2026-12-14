@@ -5711,8 +5711,15 @@ classdef tePresenter < handle
             % timestamps for each event to the struct, without the calling
             % trial function having to pass the struct around manually
                 
-                vars = hstruct(comp{i});
-                vars.TrialGUID = obj.CurrentTrialGUID;
+                trialInput = comp{i};
+                trialInput.TrialGUID = obj.CurrentTrialGUID;
+
+                % Normalise list fields before creating the shared handle.
+                % ECK and function items retain their original input names.
+                if isTrial
+                    trialInput = structFieldsToLowercase(trialInput);
+                end
+                vars = hstruct(trialInput);
                 obj.CurrentVariables = vars;
                 
             % execute the target function. If the list item is of type
@@ -5764,21 +5771,22 @@ classdef tePresenter < handle
                         vars = cell2struct(vars.Data, hdr, 2);
                         
                     otherwise
-                        % excute, te2-style, with optional error handling
+                        % Dispatch from the compiled list, independent of field case.
+                        target = comp{i}.Target;
                         
                         if obj.FullDebugOutput
-                            teEcho('About to execute trial function %s\n', vars.Target);
+                            teEcho('About to execute trial function %s\n', target);
                         end
                         if obj.HandleTrialErrors
                             try
-                                vars = feval(vars.Target, obj, vars, thisTask);
+                                vars = feval(target, obj, vars, thisTask);
                             catch trialERR
                                 obj.WarnOfTrialError(trialERR, vars)
                             end
                             
                         else
                             % execute without error 
-                            vars = feval(vars.Target, obj, vars, thisTask);
+                            vars = feval(target, obj, vars, thisTask);
                         end
                         
                         if obj.FullDebugOutput
@@ -6303,16 +6311,10 @@ classdef tePresenter < handle
         end
         
         function LogEvent(obj, event, when)
-        % updates the CurrentVariables struct (which contains the vars 
-        % currently in use for a particular trial) with an event timestamp.
-        % For example, if we .SendEvent('MY_EVENT', 1000), this method
-        % creates a field such that vars.MY_EVENT=1000. 
-        %
-        % this doesn't work well with an array of variable structs (which
-        % happens in tasks that create a trial loop and keep incrementing
-        % the CurrentVariables struct as an array) so we dont do this in
-        % that case
-        
+        % Store the most recent timestamp for each label on the current
+        % trial. The event relay keeps the full sequence, including repeats
+        % and cell payloads. Tasks returning several rows own their snapshots.
+
             if isempty(event) || isempty(obj.CurrentVariables) ||...
                     ~isscalar(obj.CurrentVariables), return, end
         

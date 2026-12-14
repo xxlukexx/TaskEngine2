@@ -10,6 +10,7 @@ classdef teEyeTracker_replay < teEyeTracker
     end
 
     properties (Access = private)
+        prFollower
         prDue
         prGaze
         prNext = 1
@@ -35,6 +36,21 @@ classdef teEyeTracker_replay < teEyeTracker
             obj.prET2GS_offset = 0;
             obj.prET2GS_scale = 1;
             obj.Valid = true;
+        end
+
+        function FollowAOIs(obj, latency, dwell, jitter)
+        % Select online AOI following before the first gaze poll.
+        % The defaults are test settings, not estimates of participant behaviour.
+
+            if nargin < 2, latency = .18; end
+            if nargin < 3, dwell = .45; end
+            if nargin < 4, jitter = 0; end
+            if ~isempty(obj.StartTime) || ~isempty(obj.prFollower)
+                error('teEyeTracker_replay:Mode', 'Choose one gaze source for this tracker.')
+            end
+            obj.prFollower = teAOIFollower(latency, dwell, jitter);
+            obj.Finished = false;
+            obj.Notepad.FollowAOIs = struct('Latency', latency, 'Dwell', dwell, 'Jitter', jitter);
         end
 
         function startTime = StartReplay(obj, samples, startTime)
@@ -105,6 +121,23 @@ classdef teEyeTracker_replay < teEyeTracker
             if nargin < 2
                 pollTime = GetSecs;
             end
+            if ~isempty(obj.prFollower)
+                [xy, time] = obj.prFollower.Samples(obj.AOIs, obj.SampleRate, teGetSecs(pollTime));
+                if isempty(time)
+                    return
+                end
+                % Targets use task coordinates. Convert to full display
+                % coordinates before normal storage applies window limits.
+                if obj.prWindowLimitEnabled
+                    scale = obj.prWindowSize ./ obj.prMonitorSize;
+                    xy = .5 + (xy - .5) .* scale;
+                end
+                gaze = teConvertGaze(xy, time, 'xyt', 'taskengine2');
+                gaze = obj.StoreNewGaze(gaze);
+                obj.prBufferLastUpdate = time(end);
+                return
+            end
+
             first = obj.prNext;
             if pollTime < obj.prDue(first)
                 return
@@ -143,7 +176,9 @@ classdef teEyeTracker_replay < teEyeTracker
                     end
                 end
             end
-            if added.ResetOnsetWhenAddedToEyeTracker
+            % Reset also activates an AOI. Preserve deliberately inactive
+            % peripheral targets until the task explicitly enables them.
+            if added.ResetOnsetWhenAddedToEyeTracker && (isempty(obj.prFollower) || added.Active)
                 added.Reset()
             end
             added.ReceiveGaze(obj.GetGaze());

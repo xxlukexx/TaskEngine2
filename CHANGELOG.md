@@ -6,6 +6,17 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Share trial variables through nested calls
+
+- ExecuteList lowercases trial inputs before creating the shared hstruct.
+  teReadyForTrial now keeps that handle. Saved trial fields remain lowercase.
+  Scalar marker timestamps and fields from nested calls can now appear in
+  the saved row. The independent event stream preserves repeated events.
+- [Before and after tests](docs/native-development.md#comparing-shared-trial-variables)
+  retained nine rows and 41 event records. All 32 populated timestamps
+  matched. Foodpref inherited seven image fields. The separate task checkout
+  at `39a450e` removes six redundant conversions. All 27 unit tests passed.
+
 ### 2026-12-14 — Match Tobii AOIs to saved gaze
 
 - Ported the GEN2020 lab return value in `teEyeTracker_tobii.UpdateGaze`.
@@ -15,6 +26,25 @@ how the change was checked. Group entries under a release number when tagged.
   found bitwise identical 94,610 × 33 gaze matrices before and after the
   change, with limits on and off, in both normal and fast saves. Peripheral
   hits now agree with the stored gaze. Hardware verification remains open.
+
+### 2026-12-14 — Follow active AOIs and test the GEN2020 ET battery
+
+- `teEyeTracker_replay.FollowAOIs` selects an online synthetic observer
+  with configurable latency, dwell and deterministic jitter. It targets
+  the newest active area first and uses the normal storage and AOI paths.
+  Only this mode preserves an initially inactive target during AOI reset.
+- [Native battery checks](docs/native-development.md#following-active-aois)
+  ran all 90 registered trials on the internal panel. All 60 GAP trials
+  passed. The lab task code reported an inverted no-look flag on all 16
+  visual searches. A separate video skip test confirmed that Tab worked
+  but the task still saved `skipped = false`.
+- The separate [TaskEngineTasks fixes](docs/native-development.md#gen2020-task-reporting-fixes)
+  corrected both flags. Checks covered 16 first looks, one no-look trial,
+  three skips and one natural ending. No historical data changed.
+- [Saved session checks](docs/native-development.md#gen2020-gaze-and-event-comparisons)
+  reproduced the coordinate mismatch and the split between CurrentVariables
+  and returned trial data. All 180 GAP timestamps checked matched event rows.
+  The later Tobii and shared trial variable changes are recorded above.
 
 ### 2026-12-14 — Replay gaze and keyboard from the same flip
 

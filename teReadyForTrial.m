@@ -1,24 +1,27 @@
 function varargout = teReadyForTrial(varargin)
-        
-    % check that a presenter was passed
-    if nargin < 1
-        problem = 'presenter';
+% Prepare a TE or legacy ECK trial without detaching shared results.
+
+    if nargin < 1 || ~isa(varargin{1}, 'tePresenter')
+        error('Call trial functions with a tePresenter instance.')
     end
-    % check for valid presenter, and window open
-    if nargin >= 1
-        pres = varargin{1};
-        if ~isa(pres, 'tePresenter')
-            problem = 'presenter';
-        elseif ~pres.WindowOpen
-            problem = 'nowindow';
+    if nargin < 2
+        error('Trial variables are required.')
+    end
+    pres = varargin{1};
+
+    % ExecuteList has already prepared the trial fields. Keep this handle
+    % across nested calls so that task results and event times stay together.
+    vars = varargin{2};
+    shared = isa(vars, 'hstruct') && isa(pres.CurrentVariables, 'hstruct') && ...
+        vars == pres.CurrentVariables;
+    if ~shared || ~isfield(vars, 'type')
+        % Standalone calls can still supply mixed-case structs or handles.
+        vars = structFieldsToLowercase(vars);
+        if shared
+            pres.CurrentVariables = vars;
         end
     end
-    % get variables
-    if nargin > 1
-        vars = structFieldsToLowercase(varargin{2});
-    else
-        vars = [];
-    end
+
     % get task
     if nargin > 2
         task = varargin{3};
@@ -46,28 +49,5 @@ function varargout = teReadyForTrial(varargin)
             
     end
     
-    % look for the presenter's CurrentVariables property. If called by
-    % tePresenter.ExecuteList this will contain the variables defined in
-    % the list. 
-            
-    problem = 'none';
-    switch problem
-        case 'none'
-            % make presenter ready
-            pres.KeyFlush;
-            % todo - update keyboard, eye tracker, screen? think this is
-            % handled by tePresenter.ExecuteList / FlushBuffer?
-            return
-            
-        case 'presenter'
-            error('No presenter object was found. Call trial functions with a tePresenter instance as an input argument')
-            
-        case 'nowindow'
-            error('Presenter window must be open before a trial can start.')
-            
-        otherwise
-            error('Unknown error - problem was %s', problem)
-            
-    end
-    
+    pres.KeyFlush;
 end
