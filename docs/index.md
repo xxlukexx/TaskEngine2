@@ -73,7 +73,9 @@ session was `TEDev1797280401015`. Check the session and paths before use.
    passed the short harness. Check gaze timing on physical hardware.
    The [EEG heartbeat](native-development.md#optional-eeg-heartbeat) is opt-in.
    GEN2020 uses it in the staged developer script. Verify on the lab device.
-   Keep task transitions, EEG failure handling and held lab changes separate.
+   [Task boundaries](native-development.md#checking-task-boundaries)
+   passed 11 cases. Check music at list end during full task testing.
+   Interrupted multi-row trials and physical EEG checks remain open.
    Leave the lab backup at `N:\gen2020` unchanged.
 
 ## What has run

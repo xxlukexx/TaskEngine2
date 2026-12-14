@@ -714,6 +714,46 @@ GAP trial stayed valid. Its reward latency was 273.7 ms versus 249.6 ms
 before the change. One pair of unsynchronised runs cannot establish a
 general effect size. The full battery remains a separate test.
 
+## Checking task boundaries
+
+ExecuteList now opens stimuli and logs task_onset when entering a task.
+The existing cleanup closes the last task and logs task_offset once.
+The previous development version forced a restart on the penultimate
+row. The lab edit moved it to the last row. Both reopened the movie and
+split a single block of three identical tasks into two logged blocks.
+
+NextTaskWillChange is true before a trial when the next enabled item
+in the requested range belongs to another task or there is no next item.
+Tasks can use this to stop music on the last trial. A later request to
+repeat cannot undo that prediction. Post-hoc calibration waits for a
+decision to advance to a different task and still respects the configured
+interval. It skips repeats and list ends.
+
+Run [manual_task_boundaries](../tests/manual_task_boundaries.m) with the
+staged GEN2020 task root and a new output folder. Use the internal panel
+with no other PTB windows open. The fixture prepares real MP4 files,
+records calibration calls with a test presenter and reopens the saved
+tracker. It skips sync checks and does not measure playback timing.
+Pass false as the third argument only to capture an older baseline.
+
+On 14 December 2026, 11 cases covered single and repeated tasks, returns,
+disabled rows, an all-disabled list, a partial range and a requested repeat.
+All three runs had the same 24 trial rows by task, number, position,
+enabled flag, type and target. Each run had 24 unique trial IDs.
+Results under `~/codex/ptb-native/TEDev1797280401015` on the Mac follow.
+
+| Run | Movie opens / closes | Task markers | Calibration calls |
+| --- | --- | --- | --- |
+| Original `BoundaryBefore1797288643373` | 20 / 20 | 40 | 8 |
+| Lab one-line edit `BoundaryLab1797288654479` | 20 / 20 | 40 | 8 |
+| Revised `BoundaryFix1797288680793` | 16 / 16 | 32 | 6 |
+
+`BoundaryChecked1797288843208` passed with the added trial number and
+position checks. `BoundaryRegression1797288770076` passed all 31 unit
+tests and the short comparison of nine rows, 41 events and 32 marker
+timestamps. Verify music stops as intended in popout and fasterp when
+running the full task suite.
+
 ## GEN2020 review status
 
 On 14 December 2026 we checked the lab engine against its recorded base
@@ -732,10 +772,6 @@ its lm_tools source path still differs from the lab installation.
 
 **Engine work still open**
 
-- Test task changes at the end of a list, including a final pair from the
-  same task. The presenter currently tests `i == endItem - 1`. The lab
-  tests `i == endItem`. Check resource preparation and task onset and
-  offset records before adopting either policy.
 - Exercise an interrupted trial returning multiple rows. The lab recovers
   partial results from CurrentVariables and puts error details on each row.
   Development logs trial_error separately. The successful two-row probe

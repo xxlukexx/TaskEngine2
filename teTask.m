@@ -27,6 +27,8 @@ classdef teTask < handle
     properties (SetAccess = {?tePresenter, ?teCollection})
         Name
         TrialNo = 0
+        % True when the next enabled item changes task or the requested
+        % range ends. A trial can still request a repeat after this prediction.
         NextTaskWillChange = false
     end
     

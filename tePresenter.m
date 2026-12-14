@@ -5672,33 +5672,20 @@ classdef tePresenter < handle
                 isTrial = strcmpi(comp{i}.Type, 'trial');
                 isECK = strcmpi(comp{i}.Type, 'ECK');    
                     
-            % determine whether this list item represents a change in task
-            % from the previous item. First get the current task, then get
-            % the next task, and compare to determine whether a change has
-            % occurred
-             
-                % check/change current task
+            % Keep the current task open across consecutive trials. The
+            % cleanup after the loop closes the last task in this range.
                 curTask = comp{i}.Task;
-                
-                % retrieve task intance
                 thisTask = obj.Tasks(curTask);
-                    
-                % check next task
-                if i < endItem
-                    nextTask = comp{i + 1}.Task;
-                else
-                    nextTask = [];
-                end
-                
-                % determine whether this is the last task in the list
-                finalTaskInList = i == endItem - 1;
-                
-                % determine whether the task is changing 
-                taskIsChanging = ~isempty(curTask) &&...
+                taskIsChanging = ~isempty(curTask) && ...
                     ~isequal(obj.prCurrentTask, curTask);
-                
-                % determine whether to process a task change
-                processTaskChange = taskIsChanging || finalTaskInList;
+
+                % A disabled item cannot start a task or trigger calibration.
+                nextItem = i + 1;
+                while nextItem <= endItem && ~comp{nextItem}.Enabled
+                    nextItem = nextItem + 1;
+                end
+                hasNext = nextItem <= endItem;
+                nextIsDifferent = hasNext && ~isequal(curTask, comp{nextItem}.Task);
 
                 % increment task trial number 
                 if isTrial
@@ -5711,7 +5698,7 @@ classdef tePresenter < handle
             % stimuli from the previous task, and loading stimuli from the
             % current task
                 
-                if processTaskChange 
+                if taskIsChanging
                                         
                     % record previous task
                     oldTask = obj.prCurrentTask;
@@ -5765,13 +5752,10 @@ classdef tePresenter < handle
                     
                 end       
                 
-            % determine whether the next task will be different to the
-            % current one. This allows a task to perform housekeeping/clean
-            % up etc. 
-                
-                thisTask.NextTaskWillChange = ~isempty(nextTask) &&...
-                    ~isempty(curTask) && ~isequal(curTask, nextTask);
-                
+            % Tasks use this prediction to stop music or finish a block.
+            % At the end of a partial list the presenter also closes stimuli.
+                thisTask.NextTaskWillChange = ~hasNext || nextIsDifferent;
+
             % is this is a trial (as opposed to a list) send a trial onset 
             % log item
                 
@@ -6013,21 +5997,15 @@ classdef tePresenter < handle
                 % process recalib 
                 if obj.CalibRequested, obj.ETGetEyesAndCalibrate, end
                 
-                % process post-hoc calibration
-                phc_durSinceLast = teGetSecs - obj.prETPHCLastOffset;
-                if obj.ETPosthocCalibrationEnabled &&...
-                        thisTask.NextTaskWillChange &&...
-                        phc_durSinceLast > obj.ETPosthocCalibrationFrequencySecs
-                    obj.ETPosthocCalibration
-                end
-                disp([phc_durSinceLast, obj.ETPosthocCalibrationFrequencySecs])
-                    
-                % perform trial end action
+                % Calibrate only when advancing to a different task. At
+                % list end there is no following task, and a repeat stays put.
                 switch lower(thisTask.TrialEndAction)
                     case 'continue'
-                        % continue through the list - this is the default
-                        % action 
-                        i = i + 1;
+                        if nextIsDifferent && obj.ETPosthocCalibrationEnabled && ...
+                                teGetSecs - obj.prETPHCLastOffset > obj.ETPosthocCalibrationFrequencySecs
+                            obj.ETPosthocCalibration
+                        end
+                        i = nextItem;
                     case 'repeat'
                         % repeat the current trial - no action needed, we
                         % just don't increment the loop variable and leave

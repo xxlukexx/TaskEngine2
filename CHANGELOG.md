@@ -6,6 +6,18 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-14 — Keep task stimuli open through the last trial
+
+- [ExecuteList](docs/native-development.md#checking-task-boundaries)
+  now records one onset and offset per continuous task block. This removes
+  extra task markers and movie reloads near the end of a list.
+- NextTaskWillChange includes the last enabled trial in the requested
+  range. Post-hoc calibration runs only when advancing to a different
+  enabled task, subject to the existing interval.
+- All 11 boundary cases passed on the Mac. The same 24 trials retained
+  their task, number and list position. All 31 unit tests and the short
+  GEN2020 comparison passed.
+
 ### 2026-12-14 — Fixation records, online gaze and optional EEG heartbeats
 
 - [Fixation and gaze](docs/native-development.md#fixation-and-online-gaze)
