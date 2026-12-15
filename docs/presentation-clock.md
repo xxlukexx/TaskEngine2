@@ -102,8 +102,9 @@ display independently and supply its ID as the third StartTiming or fifth
 teCheckPresentation argument. A PTB screen number is not a Core Graphics ID.
 The helper never changes the mode. Without a unique or explicitly selected
 display, a native module or a successful start, the presenter retains PTB
-timing and records the reason. The callback buffer holds two million
-predictions. Additional callbacks are counted as overflow. No clock correction
+timing and records the reason. The callback buffer grows in blocks of two
+million predictions. If allocation fails, subsequent callbacks are counted
+as overflow and the existing samples are retained. No clock correction
 is applied to measurements or presentation automatically.
 
 ## Interpreting results
@@ -1028,7 +1029,7 @@ and ownership matched the internal recording. All 16 visual search first
 looks agreed with the raw AOI files. The 16 inconsistent no-look flags
 persist. All 35,889 reported presentations matched the native records.
 The separate TE display link recorded 80,760 ticks with no detected gap
-or overflow. The host debug clock file is capped at 60,000 ticks.
+or overflow. That host build capped its debug clock file at 60,000 ticks.
 There were no scheduled targets to use for a missed-deadline count.
 
 ### GAP from simulated eye movement to feedback

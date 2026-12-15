@@ -50,6 +50,10 @@ default and the synchronous reference. Ordinary Metal calls can now return
 a predicted onset. PTB remains the startup default. Physical EEG alignment
 and other display configurations remain untested.
 
+The [live Metal buffer](../tests/metal/README.md#long-metal-sessions)
+now grows in blocks of two million frames. Rebuild the MEX files and host
+together. Inspect `host.log` for any growth during a long recording.
+
 [FaceERP 5](faceerp.md) queues the three static phases on Metal. All 648
 phase stamps in the rehearsal matched their drawable times. Compare
 exposures across versions using the first stimulus and first blank.

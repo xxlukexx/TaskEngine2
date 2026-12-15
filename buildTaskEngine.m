@@ -6,7 +6,8 @@ function buildTaskEngine(folder)
     assert(startsWith(folder,'/') && ~isfolder(folder), 'Supply a new absolute build folder.')
     root = fileparts(mfilename('fullpath'));
     mkdir(folder)
-    files = {'buildMetal.sh','teMetal.cpp','teMetalHost.mm','MetalSession.h','teMetalSerial.h'};
+    files = {'buildMetal.sh','teMetal.cpp','teMetalHost.mm','MetalSession.h', ...
+        'RefreshSamples.h','teMetalSerial.h'};
     for k = 1:numel(files)
         copyfile(fullfile(root,'native','metal',files{k}), folder)
     end

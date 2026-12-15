@@ -56,8 +56,10 @@ fragment float4 pixelMain(float4 p [[position]], constant int &code [[buffer(0)]
 }
 )MSL";
 
-static Frame *rows;
-static double ticks[maxLive][3];
+static FrameStore rows;
+static RefreshSamples ticks;
+static RefreshSample &tick(int i) { return ticks.block[i/blockSize][i%blockSize]; }
+static std::atomic<bool> clockFull{false};
 static std::atomic<int> nt{0};
 static std::atomic<bool> quit{false}, done{false};
 static int result=1;
@@ -78,9 +80,9 @@ static CVReturn collect(CVDisplayLinkRef, const CVTimeStamp *a, const CVTimeStam
     index=(index+1)%10;
     session->periodNs.store(fabs(period-.010)<.0001 ? llround(period*1e9) : 0);
     session->outputNs.store(llround(output*1e9));
-    if (i<maxLive) {
-        ticks[i][0]=now(); ticks[i][1]=a->hostTime/freq; ticks[i][2]=b->hostTime/freq;
-        nt.store(i+1);
+    if(!clockFull) {
+        if(recordSample(&ticks,i,now(),a->hostTime/freq,output)) nt.store(i+1);
+        else clockFull=true;
     }
     return kCVReturnSuccess;
 }
@@ -145,6 +147,15 @@ static bool runLive() {
     double last=now();
     session->state=1;
     while(!session->stop && !quit && getppid()!=1) {
+        int needed=session->requestedBlocks.load();
+        if(needed>rows.blocks) {
+            while(rows.blocks<needed) {
+                if(!rows.append(false)) { perror("Cannot map the next frame block"); return false; }
+            }
+            fprintf(stderr,"Frame capacity grew to %d before frame %d at %.9f s\n",
+                    rows.blocks*blockSize,session->written.load()+1,now());
+            session->mappedBlocks=rows.blocks;
+        }
         int end=session->written.load();
         if(end==cursor){
             if(now()-last>.035) {
@@ -180,7 +191,7 @@ static bool runLive() {
             int slot=cursor+skipped;
             r.slot=slot-first+1;
             // Repeat the final blank when all waveform slots are exhausted.
-            r.code=session->requested[slot<end ? slot : end-1];
+            r.code=rows.requested(slot<end ? slot : end-1);
             if(!draw(r.code,&r)) return false;
             last=now();
         }
@@ -203,7 +214,7 @@ static bool run(int count) {
     fprintf(stderr,"Realtime status %d\n",kr);
     int n=nt.load();
     if(n<20) return false;
-    double period=(ticks[n-1][2]-ticks[n-20][2])/19;
+    double period=(tick(n-1).output-tick(n-20).output)/19;
     if(fabs(period-.010)>.00015) return false;
     bool complete=true;
     for(int i=0;i<count;i++){
@@ -223,12 +234,14 @@ static bool run(int count) {
     return complete;
 }
 static bool save(int count) {
+    if(clockFull) fprintf(stderr,"Core Video sample storage exhausted after %d ticks\n",nt.load());
     FILE *f=fopen("frames.csv","w");
     if (!f) return false;
     if(session->live) fprintf(f,"Slot,");
     fprintf(f,"Code,Start,Acquired,Commit,Presented,Notified,Callback\n");
     int good=0;
     for(int i=0;i<count;i++){
+        if(i%8192==0) ++session->saveProgress;
         auto &r=rows[i]; bool ok=r.ready.load();
         good+=ok && r.presented>0;
         if(session->live) fprintf(f,"%d,",r.slot);
@@ -241,6 +254,7 @@ static bool save(int count) {
         if(!f) return false;
         fprintf(f,"Sequence,ReadStart,ReadEnd,Published,Received,Uploaded,GPUStart,GPUEnd,Completed\n");
         for(int i=0;i<count;i++){
+            if(i%8192==0) ++session->saveProgress;
             auto &r=rows[i];
             bool valid=r.gpuDone.load();
             fprintf(f,"%d,%.9f,%.9f,%.9f,%.9f,%.9f,%.9f,%.9f,%d\n",i+1,
@@ -254,7 +268,9 @@ static bool save(int count) {
         f=fopen("predictions.csv","wx");
         if(!f) return false;
         fprintf(f,"FrameID,PredictedSecs,PresentedSecs\n");
-        for(int i=0;i<count;i++) if(rows[i].ahead) {
+        for(int i=0;i<count;i++) {
+            if(i%8192==0) ++session->saveProgress;
+            if(!rows[i].ahead) continue;
             double reported=rows[i].ready.load() ? rows[i].presented : 0;
             fprintf(f,"%d,%.9f,%.9f\n",i+1,rows[i].estimate,reported);
         }
@@ -263,7 +279,11 @@ static bool save(int count) {
     f=fopen("clock.csv","w");
     if(!f) return false;
     fprintf(f,"CallbackSecs,NowSecs,OutputSecs\n");
-    for(int i=0;i<nt;i++) fprintf(f,"%.9f,%.9f,%.9f\n",ticks[i][0],ticks[i][1],ticks[i][2]);
+    for(int i=0;i<nt;i++) {
+        if(i%8192==0) ++session->saveProgress;
+        auto &t=tick(i);
+        fprintf(f,"%.9f,%.9f,%.9f\n",t.callback,t.now,t.output);
+    }
     fclose(f);
     fprintf(stderr,"Positive presentation times %d / %d, CV samples %d\n",good,count,nt.load());
     return true;
@@ -274,15 +294,21 @@ int main(int argc,char **argv) {
     if(!freopen("host.log","w",stderr)) return 2;
     int fd=open("session.bin",O_RDWR);
     struct stat st{};
-    if(fd<0 || fstat(fd,&st) || (st.st_size!=sizeof(Session) && st.st_size!=sizeof(Session)+maxImages*bytes)) return 2;
-    void *mem=mmap(nullptr,st.st_size,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
-    close(fd);
+    if(fd<0 || fstat(fd,&st) || (st.st_size!=sizeof(Session) && st.st_size!=liveHeader+blockBytes)) return 2;
+    size_t header=st.st_size==sizeof(Session) ? sizeof(Session) : liveHeader;
+    void *mem=mmap(nullptr,header,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
     if(mem==MAP_FAILED) return 2;
     session=static_cast<Session*>(mem);
     int count=session->count;
-    if(session->live && st.st_size!=sizeof(Session)+maxImages*bytes) return 2;
-    if(count<1 || count>(session->live ? maxLive : capacity) || session->images<0 || session->images>32) return 2;
-    rows=session->frames;
+    if(session->images<0 || session->images>32 || !allocateSamples(&ticks,0)) return 2;
+    rows.fd=fd;
+    if(session->live) {
+        if(header!=liveHeader || count!=blockSize || !rows.append(false)) return 2;
+        session->mappedBlocks=1;
+    } else {
+        if(header!=sizeof(Session) || count<1 || count>capacity) return 2;
+        rows.diagnostic=session->diagnostic;
+    }
     id activity=[NSProcessInfo.processInfo beginActivityWithOptions:NSActivityLatencyCritical|NSActivityUserInitiated reason:@"Measure external display timing"];
     [NSApplication sharedApplication];
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];

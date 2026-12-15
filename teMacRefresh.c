@@ -5,11 +5,12 @@
 #include <CoreGraphics/CoreGraphics.h>
 #include <stdatomic.h>
 #include <string.h>
+#include "native/metal/RefreshSamples.h"
 #include <math.h>
 
 static CVDisplayLinkRef linkRef;
-static double *samples;
-static size_t capacity;
+static RefreshSamples samples;
+static atomic_size_t lost;
 static atomic_size_t count;
 static double frequency;
 
@@ -17,10 +18,10 @@ static CVReturn sample(CVDisplayLinkRef link, const CVTimeStamp *now,
     const CVTimeStamp *out, CVOptionFlags in, CVOptionFlags *flags, void *ctx) {
     if (!(out->flags & kCVTimeStampHostTimeValid)) return kCVReturnSuccess;
     size_t i = atomic_load(&count);
-    if (i < capacity) {
-        samples[3*i] = CVGetCurrentHostTime()/frequency;
-        samples[3*i+1] = now->hostTime/frequency;
-        samples[3*i+2] = out->hostTime/frequency;
+    if (atomic_load(&lost) || !recordSample(&samples,i,CVGetCurrentHostTime()/frequency,
+                                           now->hostTime/frequency,out->hostTime/frequency)) {
+        atomic_fetch_add(&lost,1);
+        return kCVReturnSuccess;
     }
     atomic_store(&count, i+1);
     return kCVReturnSuccess;
@@ -36,8 +37,7 @@ static void stop(void) {
 
 static void cleanup(void) {
     stop();
-    free(samples);
-    samples = NULL;
+    freeSamples(&samples);
 }
 
 static void require(int ok, const char *message) {
@@ -71,9 +71,8 @@ void mexFunction(int nlhs, mxArray **lhs, int nrhs, const mxArray **rhs) {
         double id=mxGetScalar(rhs[1]);
         require(id>0 && id<=UINT32_MAX && id==floor(id) && CGDisplayIsActive(id),
                 "Select an active Core Graphics display ID.");
-        capacity=2000000; // Over four hours at 120 Hz. Report overflow explicitly.
-        samples=malloc(3*capacity*sizeof(double));
-        require(samples!=NULL,"Could not allocate refresh buffer.");
+        require(allocateSamples(&samples,0),"Could not allocate refresh buffer.");
+        atomic_store(&lost,0);
         atomic_store(&count,0);
         frequency=CVGetHostClockFrequency();
         if (CVDisplayLinkCreateWithCGDisplay(id,&linkRef) ||
@@ -90,11 +89,15 @@ void mexFunction(int nlhs, mxArray **lhs, int nrhs, const mxArray **rhs) {
     require(linkRef && nrhs==1 && (stopping || !strcmp(action,"read")) &&
             (nlhs==2 || (stopping && !nlhs)), "Use [samples,lost] = teMacRefresh('read' or 'stop').");
     if (stopping) stop();
-    size_t total=atomic_load(&count), n=total<capacity ? total : capacity;
+    size_t n=atomic_load(&count);
     if (nlhs) {
         lhs[0]=mxCreateDoubleMatrix(3,n,mxREAL);
-        memcpy(mxGetPr(lhs[0]),samples,3*n*sizeof(double));
-        lhs[1]=mxCreateDoubleScalar(total-n);
+        _Static_assert(sizeof(RefreshSample)==3*sizeof(double),"Unexpected sample padding");
+        for(size_t i=0;i<n;i+=TE_BLOCK_SIZE) {
+            size_t rows=n-i<TE_BLOCK_SIZE ? n-i : TE_BLOCK_SIZE;
+            memcpy(mxGetPr(lhs[0])+3*i,samples.block[i/TE_BLOCK_SIZE],rows*sizeof(RefreshSample));
+        }
+        lhs[1]=mxCreateDoubleScalar(atomic_load(&lost));
     }
     if (stopping) { cleanup(); mexUnlock(); }
 }

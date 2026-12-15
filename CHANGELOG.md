@@ -6,6 +6,24 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-15 — Growing Metal frame storage
+
+- Live Metal starts with two million frames and reserves whole extra blocks
+  before a submission would exceed the current capacity. Each growth is
+  logged in `host.log` and may delay the next frame. Both Core Video logs
+  grow independently. Shutdown waits for CSV export while it makes progress.
+  Rebuild teMetal, teMetalHost and teMacRefresh together.
+- On the M1 Pro, the [storage test](tests/metal/metalGrowth.cpp) verified
+  2,000,001 records and clock samples including a pending callback. Adding
+  a second frame block took 15.5 ms in this offline test. The eight-frame
+  test build confirmed 108/108 live presentations over 13 expansions.
+  A 20-frame sequence crossed two block boundaries and the pseudoterminal
+  received all eight expected test bytes in order.
+- The installed build passed the 108-frame check and the two-task RCT2_2
+  rehearsal. Software preflight measured 99.98 Hz direct and queued.
+  The 15 Hz trial logged 75 onsets at 15.007 Hz. Neither test establishes
+  physical exposure or substitutes for a multi-hour recording.
+
 ### 2026-12-15 — Queued FaceERP in the companion tasks
 
 - FaceERP 5 uses PlaySequence on the external Metal setup. The

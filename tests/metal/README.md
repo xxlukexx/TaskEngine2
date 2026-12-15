@@ -102,8 +102,40 @@ presentation and callback arrival in the presentation clock, leaving
 unavailable PTB fields missing. The legacy TimingData table covers
 ordinary RefreshDisplay calls only. Never use the queued loop for
 arbitrary task frames, gaze responses, hardware EEG or participant sessions.
-An interruption aborts the validation run. The live host has a limit of
-200,000 submissions and stores up to 200,000 Core Video samples.
+An interruption aborts the validation run.
+
+## Long Metal sessions
+
+The live backend starts with 2,000,000 frame records, about 5 h 33 min
+at 100 submissions/s. Preflight and all tasks share this storage. Idle
+redraws do not consume frame records. Rebuild the host, teMetal and
+teMacRefresh together with `buildTaskEngine` after changing the layout.
+
+Before submitting a frame or sequence that would exceed capacity, the
+MEX extends the shared file in blocks of 2,000,000 records and waits for
+the renderer to map them. Old records and outstanding callbacks keep
+their addresses. The host logs the new capacity and the first submission
+after growth in `host.log`. Check adjacent presentation intervals for a
+pause. No frame IDs or marker receipts are recycled. Sufficient local
+storage and memory are required. The two Core Video recorders each
+grow independently in blocks of 2,000,000 ticks.
+
+To check the actual boundary without a display, run the following from a
+writable scratch directory with the checkout root in `TE`.
+
+```sh
+xcrun clang++ -std=c++17 -O2 "$TE/tests/metal/metalGrowth.cpp" -o checkGrowth
+./checkGrowth
+```
+
+For a live stress test, copy the native source files to a fresh scratch
+directory and run `sh buildMetal.sh test-growth` there. This test build
+uses eight frames per block. Compile teMacRefresh with the same
+`-DTE_METAL_GROWTH_TEST` flag. Select the scratch binaries in a test
+MATLAB session and verify the paths. Run [metalAsyncTest](metalAsyncTest.m)
+and [metalMarkerTest](metalMarkerTest.m) with the pseudoterminal.
+Check the capacity changes in the two host logs and verify the marker
+bytes. Never install this test build on the study path.
 
 ## Playing a sequence in a task
 

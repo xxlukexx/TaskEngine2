@@ -24,7 +24,15 @@ struct SerialMarkers {
         int first = 0;
         std::vector<MarkerWrite> events;
     };
-    std::vector<Slot> plan;
+    // Never move a slot while the serial thread is waiting on its drawable.
+    std::vector<Slot> plan[TE_MAX_BLOCKS];
+    Slot &slot(int i) { return plan[i/blockSize][i%blockSize]; }
+    bool reserveBlock(int b) {
+        if(fd<0) return true;
+        try { plan[b].resize(blockSize); }
+        catch (...) { return false; }
+        return true;
+    }
     double lowUntil = 0;
     static double now() { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW)*1e-9; }
 
@@ -45,22 +53,22 @@ struct SerialMarkers {
         }
         return true;
     }
-    void watch(Session *s, int i) {
+    void watch(Session *s, FrameStore *records, int i) {
         pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE,0);
         while (!stop && !s->stop) {
             int end=s->written.load();
             if (i>=end) { usleep(100); continue; }
             int start=i, previous=0;
             for (;i<end && !stop && !s->stop;i++) {
-                auto &r=s->frames[i];
+                auto &r=(*records)[i];
                 while (!r.ready.load() && !stop && !s->stop) usleep(50);
                 if (stop || s->stop) return;
                 if (!(r.presented>0) || r.slot<1) { fault=true; return; }
                 {
                     int effective=r.slot<end-start ? r.slot : end-start;
-                    int group=plan[start+effective-1].first;
+                    int group=slot(start+effective-1).first;
                     if (group && group!=previous) {
-                        for(auto &m:plan[start+group-1].events) {
+                        for(auto &m:slot(start+group-1).events) {
                             if(stop || s->stop) return;
                             if(!send(m)) { fault=true; return; }
                         }
@@ -79,9 +87,9 @@ struct SerialMarkers {
             close(fd);
             fd=-1;
         }
-        plan.clear();
+        for(auto &block:plan) std::vector<Slot>().swap(block);
     }
-    bool attach(const char *path,int rate,Session *s,int start) {
+    bool attach(const char *path,int rate,Session *s,FrameStore *records,int start) {
         int port=open(path,O_RDWR|O_NOCTTY|O_NONBLOCK|O_CLOEXEC);
         if(port<0) return false;
         if(tcgetattr(port,&original) || ioctl(port,TIOCEXCL)<0) { close(port); return false; }
@@ -95,9 +103,11 @@ struct SerialMarkers {
         fd=port; baud=rate; stop=false; fault=false; processed=start;
         if (baud==57600 && (write(fd,"\0",1)!=1 || tcdrain(fd))) { shutdown(); return false; }
         lowUntil=now()+.001;
+        for(int b=start/blockSize;b<records->blocks;b++) {
+            if(!reserveBlock(b)) { shutdown(); return false; }
+        }
         try {
-            plan.resize(s->count);
-            worker=std::thread(&SerialMarkers::watch,this,s,start);
+            worker=std::thread(&SerialMarkers::watch,this,s,records,start);
         } catch (...) { shutdown(); return false; }
         return true;
     }

@@ -4,8 +4,9 @@ cd "$(dirname "$0")"
 flags=
 case "${1:-}" in
     profile) flags=-DTE_GAZE_PROFILE ;;
+    test-growth) flags=-DTE_METAL_GROWTH_TEST ;;
     "") ;;
-    *) echo "Usage: sh buildMetal.sh [profile]" >&2; exit 1 ;;
+    *) echo "Usage: sh buildMetal.sh [profile|test-growth]" >&2; exit 1 ;;
 esac
 xcrun clang++ -std=c++17 -Wall -Wno-deprecated-declarations -O2 -fobjc-arc \
     $flags -framework Metal -framework MetalKit -framework Cocoa -framework QuartzCore \
