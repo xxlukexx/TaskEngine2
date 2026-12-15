@@ -1,15 +1,16 @@
-function manual_gaze_replay(folder)
+function manual_gaze_replay(folder, recordTiming)
 % Test keyboard and gaze responses to the same flip on the internal panel.
 % Supply a new folder outside study data. No real input is needed.
 
+    if nargin < 2, recordTiming = false; end
     assert(isequal(Screen('Screens'), 0) && isempty(Screen('Windows')))
     assert(~isfolder(folder))
     mkdir(folder)
-    checkSession(fullfile(folder, 'full'), false)
-    checkSession(fullfile(folder, 'limited'), true)
+    checkSession(fullfile(folder, 'full'), false, recordTiming)
+    checkSession(fullfile(folder, 'limited'), true, recordTiming)
 end
 
-function checkSession(folder, limited)
+function checkSession(folder, limited, recordTiming)
 % Set window limits before opening the window and starting a session.
 
     mkdir(folder)
@@ -35,6 +36,9 @@ function checkSession(folder, limited)
     right = teAOI([.7 0 1 1]);
     tracker.AOIs('left') = left;
     tracker.AOIs('right') = right;
+    if recordTiming
+        pres.StartTiming(Screen('NominalFrameRate',0),fullfile(folder,'timing.mat'))
+    end
     pres.StartSession
 
     % The first and last positions enter the targets only with limits on.
@@ -93,6 +97,16 @@ function checkSession(folder, limited)
     trackerFile = pres.Tracker.Path_Tracker;
     gazeFile = pres.Tracker.Path_EyeTracker;
     pres.EndSession
+    if recordTiming
+        % The delayed updates deliver the last due observation in each
+        % trace. The first observation after a gap must not be invented.
+        recording = load(fullfile(folder,'timing.mat'),'frames');
+        frames = recording.frames;
+        delivered = frames.DeliveredSampleTE;
+        assert(all(ismember(gaze([5 10],1),delivered)))
+        assert(all(ismember(delivered(isfinite(delivered)),gaze(:,1))))
+        assert(all(isfinite(frames.PollEndSecs(isfinite(delivered)))))
+    end
     saved = load(gazeFile, 'eyetracker');
     data = saved.eyetracker;
     if isa(data, 'uint8')

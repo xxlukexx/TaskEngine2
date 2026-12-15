@@ -2,6 +2,9 @@
 
 [Development handover](index.md) · [Test evidence](evidence/README.md#native-internal-runs)
 
+For the v1 Metal build follow the [startup and preflight guide](v1-alpha.md).
+The two-argument development startup still supports PTB-only tests.
+
 Reuse the shared MATLAB R2026a development desktop when available. Check
 its paths with `which tePresenter` and `which Screen`. To initialise a fresh
 desktop on the development Mac, run
@@ -33,6 +36,12 @@ folder priority. Quit this MATLAB session to return to your usual setup.
 The repository contains the launcher and tests. A Git clone alone does not install
 the local dependencies or study assets.
 
+The optional [Core Video recorder](presentation-clock.md#optional-core-video-recorder)
+goes in `ptb-native/te-timing`. The launcher checks its path if installed.
+The development Mac has an ARM64 build. Only explicit timing recordings start
+a display link. For quick GEN2020 tests, see the [two speechpic Tab presses
+and shortened movie runs](presentation-clock.md#repeating-the-internal-tests).
+
 ## Build record
 
 On the development Mac `~/codex/ptb-native` points to `ptb_arm_1797269133043`.
@@ -49,12 +58,136 @@ if in doubt. Do not save a path containing multiple checkouts.
   1.0.30. This is a local source build with a subset of PTB modules.
 - `build_lsl.py` compiled 67 [liblsl-Matlab bindings](https://github.com/labstreaminglayer/liblsl-Matlab/tree/76db65cba884bcb365dce8d5ec4803cf4e1dade0)
   against liblsl 1.17.7. TE loads LSL when creating the presenter.
-- `Screen` uses locally extracted GStreamer 1.20.7 headers with the Mac's
-  existing 1.20.3 runtime. An earlier build lacking media support failed
-  while TE prepared fixation sounds, even in silent mode.
+- `Screen` was built using locally extracted GStreamer 1.20.7 headers.
+  The native development build now [loads GStreamer 1.28.10](#native-matlab-runtime-on-15-december-2026)
+  from Luke's user framework folder. The system framework remains at
+  1.20.3. TE prepares fixation sounds even in silent mode.
 - The two build scripts and their source trees live in the build folder.
   They assume its local layout. Preserve the working build when testing a
   replacement. Record source revisions, dependency versions and paths.
+
+## Investigating macOS audio hangs
+
+On 15 December 2026 the development Mac ran macOS 26.7.3 with the built-in
+speakers. Both stalls reproduced in a standalone GStreamer 1.20.3 process
+using one muted fixation WAV. Neither required MATLAB, Psychtoolbox, a
+display, concurrent sounds or PsychPortAudio. Muting a TE sound still
+runs the hardware audio sink. A successful frame preflight cannot rule
+out a later stall in a synchronous native audio call.
+
+| Original stall | Standalone reproduction | Matching blocked threads |
+|---|---|---|
+| GEN2020 baseline trial 31, `Screen('GetMovieTimeIndex')` | Repeated flushing seeks to zero, cycle 12,301–12,350 | Position query waiting for the ring buffer, audio queue in `AudioOutputUnitStart`, render callback in `AudioUnitRemoveRenderNotify` |
+| Shared battery after tracker save, `Screen('CloseMovie')` | Direct transition from playing to NULL on cycle 369 | Main thread in `AudioOutputUnitStop`, render callback in `AudioUnitSetProperty` |
+
+In both cases the CoreAudio thread was inside
+`gst_core_audio_remove_render_callback`. Two samples of each standalone
+stall showed the same waits. The [upstream fix for GStreamer issue 4155](https://github.com/GStreamer/gstreamer/commit/efb5f4abc572be3fd0566261ff6e43aceb06c57e)
+keeps the render callback installed during pause and supplies silence.
+Explicit stops between tasks are useful housekeeping. A clean stop in one
+run does not establish that this race has gone away.
+
+For comparison, a separate PTB probe completed 1,350 muted GStreamer
+starts across six fixation WAVs. PsychPortAudio alone completed 75 opens
+and closes with three silent plays each at 44.1 kHz. Standalone pause and
+resume completed 3,000 cycles and pause before close completed 1,400.
+These are stress tests with deliberately varied delays. Do not estimate
+a participant session's failure probability from the cycle counts.
+
+### Repeating the audio stress test
+
+Run [the standalone probe](../tests/te_gstreamer_audio.c) from the checkout
+root on a dedicated test Mac. Supply the local assets folder separately.
+The example uses the development Mac's extracted headers and installed
+runtime. Build outside the checkout.
+Run each mode separately. A hang is a possible outcome.
+
+```sh
+probe="$(mktemp -d)/te_gstreamer_audio"
+D="$HOME/codex/ptb-native/gstheaders"
+L="$HOME/Library/Frameworks/GStreamer.framework/Versions/Current/lib"
+clang -Wall -Wextra -O2 -I"$D/include/gstreamer-1.0" \
+    -I"$D/include/glib-2.0" -I"$D/lib/glib-2.0/include" \
+    -L"$L" -Wl,-rpath,"$L" tests/te_gstreamer_audio.c \
+    -lgstreamer-1.0 -lgobject-2.0 -lglib-2.0 -o "$probe"
+wav="$PWD/assets/fixation/adult/fix_snd_adult_00005.wav"
+"$probe" "$wav" seek 20000
+"$probe" "$wav" close 2300
+```
+
+The probe prints the runtime and a progress line every 50 cycles. If
+progress stops for 15 seconds, capture two samples a few seconds apart
+from another terminal with `sample PID 1 -file /tmp/te-audio-1.sample`
+and a second filename. Confirm the PID belongs to the probe before
+terminating it. Check the sink and both thread stacks before classifying
+a stall. Verify the actual runtime and plugin paths in any comparison.
+
+The original MATLAB samples are under `~/codex/ptb-native/TEDev1797280401015`
+in `TEBase1797290801450/stack.txt` and
+`TEBatteryFinal1797296808074/shutdown.sample`. The same parent folder
+contains `audio-hangs-1797297590483` with the initial standalone probes
+and paired samples for `TEAudioseek1797297876936` and
+`TEAudiodirect1797298009016`. The maintained test combines the two
+modes and checks state transitions and query results. It completed a
+separate 20,000-seek run on 1.20.3, illustrating the intermittent nature
+of the failure.
+
+### Private runtime comparison on 15 December 2026
+
+The same test executable completed 20,000 seeks and 1,000 direct closes
+on GStreamer 1.28.10. The logs are `TEGst128seek1797298251402.log` and
+`TEGst128close1797298315852.log` in the standalone test folder above.
+The checksum-verified macOS package was unpacked there as `runtime128`.
+Only the probe used its library path, WAV plugin subset and private
+registry. Open file checks confirmed the private GStreamer core and
+`libgstosxaudio` in both processes. The full plugin scan also reported
+a missing Python `gi` module. The WAV tests did not require it.
+
+### Native MATLAB runtime on 15 December 2026
+
+The development Mac now uses the 1.28.10 runtime at
+`~/Library/Frameworks/GStreamer.framework`. Its runtime payloads were
+extracted to the locations specified by the package under the user
+framework directory. No administrator access or shell environment
+changes were needed. Other clients linked directly to
+`/Library/Frameworks/GStreamer.framework` still use 1.20.3.
+
+The rebuilt `Screen.mexmaca64` and local `ptb-native/build.py` use the
+user framework run path. The local PTB source in
+`src/PsychSourceGL/Source/Common/Screen/PsychVideoCaptureSupportGStreamer.c`
+also opens the user framework's `libgobject` by absolute path. PTB pins that
+library across `clear Screen`. Updating the run path alone left both
+versions of GLib and GObject loaded. Restart MATLAB after any switch. To verify, play a WAV
+and an MP4, then inspect the libraries in the running MATLAB process.
+The command-line version alone cannot tell which plugins MATLAB loaded.
+
+```sh
+~/Library/Frameworks/GStreamer.framework/Commands/gst-inspect-1.0 osxaudiosink
+lsof -p PID | grep -E 'libgstreamer-1.0|libgstosxaudio|libgstisomp4'
+```
+
+The original `Screen.mexmaca64`, `build.py` and
+`PsychVideoCaptureSupportGStreamer.c` are backed up under
+`~/codex/ptb-native/TEDev1797280401015/GSTUpgrade1797298552597`
+with checksums and copies of the updated files. To revert this build,
+quit MATLAB, check for intervening changes and restore the original
+MEX to `ptb-native/Psychtoolbox/PsychBasic`, the build script to
+`ptb-native` and the C source to the path above. The earlier system
+runtime is still available.
+
+With 1.28.10 loaded, `TEBatteryGST1281797298629996` repeated the full
+battery in 242 seconds. All 37 completed trial blocks had the same row
+counts, all statuses matched, and the same five tasks failed with the
+same errors. The helper also ran. Shutdown returned with zero open windows
+and audio devices. This first run preceded the GObject path correction.
+
+After rebuilding, a fresh R2026a desktop cleared and reloaded `Screen`
+three times and verified that a muted fixation WAV restarted and advanced
+each time. `TEBatteryGSTFinal1797298947179` ran breakimg, gap, video and two
+vissearch_ox blocks. It also shut down with zero open windows and audio
+devices. All mapped GStreamer framework libraries came from the user
+installation. These internal-display checks do not verify audible output,
+physical timing or the absence of rare hangs.
 
 ## Checking a change
 
@@ -457,6 +590,48 @@ posthoc points. Those points do not measure physical accuracy with a
 synthetic observer. [The checker](../tests/check_gen2020_et.m) reads the
 saved session and compares trial order, requested GAP side and visual
 search first looks with the raw samples.
+
+### GEN2020 ET on the external display
+
+The [faster stimulus lookup](presentation-clock.md#gap-after-the-stimulus-lookup-fix)
+exposes a zero-size interval in the lab GAP pulsing animation. Before using
+the full replay below, check the staged GAP copy. The original can raise
+GL_INVALID_OPERATION. [GAP version 4](presentation-clock.md#gap-sample-based-srt)
+holds the initial width through the first 66 ms. For the staged GEN2020
+version with the [corrected online counts](presentation-clock.md#gap-online-validity)
+use `CVPixel1797336634121/GapValidity1797357193688/gen2020` under the
+Mac working root below. The original lab source and version 4 are preserved.
+
+For the experimental 100 Hz Mac setup, build and load the
+[live Metal host and MEX](../tests/metal/README.md#te-integration).
+Use the same private lab root and ettools path as above. Check the two
+screens and confirm that Core Graphics display 2 is the participant
+monitor before running the full battery.
+
+```matlab
+folder = tempname;
+manual_gen2020_et(root,folder,false,false,100,false,true)
+check = check_gen2020_et(folder);
+[gap,response] = review_gap_timing(folder);
+[summary,frames,events,quality] = teReviewTiming(fullfile(folder,'timing.mat'));
+```
+
+The final argument selects live Metal and keeps the lab trial code,
+including synchronous refreshes, posthoc points and all media durations.
+The external setup uses a 34-inch 3440 × 1440 display with the same
+33.7 × 27 cm stimulus area, strict sync checks requested, and an immediate
+40% laptop preview capped at 30 Hz. The observer follows active AOIs at
+120 Hz. The keyboard simulation starts the speech trials. Playback is
+muted but still runs. Use fresh folders. Capture all `PlayStim` calls
+in `playback.mat` and keep `timing.mat` with the tracker and gaze files.
+
+The first output of [review_gap_timing](../tests/review_gap_timing.m)
+retains the historical summary. The optional second output assumes this
+lab GAP version, a synthetic jump to the target and a 24 ms dwell. It
+checks the uninterrupted lateral samples, identifies the first poll that
+could satisfy dwell and matches playback between the decision marker and
+the reward frame. Missing playback logs leave playback timing unknown.
+See the [external results](presentation-clock.md#gen2020-gaze-responses-on-metal).
 
 ### GEN2020 ET findings on 14 December 2026
 

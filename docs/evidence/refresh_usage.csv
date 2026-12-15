@@ -1,0 +1,49 @@
+Task,BatteryTarget,ReturnUse,SourceLines,Meaning,Recommendation
+antisaccade,antisaccade_trial,Unused,antisaccade_trial 332-512,Reads gaze hits after refresh and advances animation by frame.,Check gaze sample ordering and SRT.
+aud_ss,aud_ss_trial,Measurement,aud_ss_trial 161-181,Audio onset is from PsychPortAudio. Last display time supplies ISI error.,Keep measured display error. Wall time already controls the loop.
+audgate,audgate2_trial,Unused,audgate2_trial 110-160,Audio marker uses PsychPortAudio onset.,Keep audio timing and ISI limits.
+between,between_trial,Movie boundaries,between_trial 8 via video_trial 52-93,First movie frame and blanking flip set markers and duration. Registered EEG 58 and 59.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+breakimg,breakimg_trial,Image boundaries,breakimg_trial 21 via image_trial 68-147,First frame anchors timeout. Blanking flip supplies offset and duration. Skips altogether when SkipAllFixations is set.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+consat,consat_trial,Measurement,consat_doTrial 278-320,Each flip supplies immediate debug output and interval diagnostics. Frame count drives flicker.,Compute from confirmations. Current time would measure loop overhead instead.
+dancingladies,dancingladies_trial,Movie boundaries,dancingladies_trial 8 via video_trial 52-93,First movie frame and blanking flip set markers and duration.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+emotion,emotion_trial,Movie boundaries,emotion_trial 12 via video_trial 52-93,First movie frame and blanking flip set markers and duration.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+et_hab,et_hab_trial,Unused,"et_hab_trial 103-134, 182-214",Updates looking time after display.,Check key and AOI sample boundaries.
+face_ssvep,,Excluded,,,
+faceerp,faceerp_trial,Phase boundaries,"faceerp_trial 102-161, 176-190",First confirmed flip anchors each phase and EEG onset. Last flip defines phase offset.,Keep first and last times. Interior stamps need not govern drawing.
+fasterp,fasterp_trial,Phase boundaries,fasterp_trial 111-224,First flip anchors duration and shrink animation. Phase events sent afterwards use saved first and last times.,Keep boundaries. Preserve skip conventions and review physical trigger timing.
+fleetingfilms,fleetingfilms_trial,Unused,fleetingfilms_trial 178-303,Marker and response timing follow display loops. Instruction and practice variants use image_trial.,Check marker order and response times.
+flickererp,,Excluded,,,
+fomo,fomo_trial,Measurement,"fomo_trial 20-35, egidrawform 21-67, egidrawmotion 21-69",Returns time0 and time1. Motion and form cycle markers use call time.,Keep first and final times. Preserve waits and marker order.
+foodpref,foodpref_trial,Image boundaries,foodpref_trial 26 via image_trial 68-147,First frame anchors timeout. Blanking flip supplies offset and duration. Also reads responses after refresh.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+gap,gap_trial,Unused,"gap_trial 399-518, gap_trial_eeg 389-505",SRT uses event times. EEG variant sends state markers without an explicit flip time.,Keep event and gaze criteria distinct from visual onset.
+geopref,video_trial,Movie boundaries,video_trial 52-93,First movie frame and blanking flip set markers and duration. Directly mapped to video_trial.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+georgia_pci,,Excluded,,,
+image,image_trial,Image boundaries,image_trial 68-147,First frame anchors timeout. Blanking flip supplies offset and duration.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+liveeeg_gan,,Excluded,,,
+ms,ms_trial,Continuous control,"ms_trial 198-202, 348-355",Uses each flip for the stopping test and ball position record.,Keep confirmed frame times. A wall-clock timeout is a different rule.
+ms_biomotion,ms_biomotion_trial,Movie boundaries,ms_biomotion_trial 26 via video_trial 52-93,First movie frame and blanking flip set markers and duration.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+ns_50faces,ns_50faces_trial,Movie boundaries,ns_50faces_trial 7 via video_trial 52-93,First movie frame and blanking flip set markers and duration. English wrapper sets EEG 80 and 81.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+ns_cont,ns_cont_trial,Unused,ns_cont_trial 228-381,Updates animation and checks hits after refresh.,Preserve AOI timing and frame pacing.
+ns_dollhouse,ns_dollhouse_trial,Movie boundaries,ns_dollhouse_trial 7 via video_trial 52-93,First movie frame and blanking flip set markers and duration. Task definitions have no EEG field.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+ns_pip_local_lang,ns_pip_local_lang_trial,Movie boundaries,ns_pip_local_lang_trial 6 via video_trial 52-93,First movie frame and blanking flip set markers and duration.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+ns_pip_peppa,ns_pip_peppa_trial,Movie boundaries,ns_pip_peppa_trial 17 via video_trial 52-93,First movie frame and blanking flip set markers and duration.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+oddball,oddball_listVideoChoices,Chooser only,oddball_listVideoChoices,No trial in this battery.,Outside denominator.
+oddball_pond,oddball_pond_trial,Measurement,oddball_pond_trial 111-164,Audio onset is separate. Final flip supplies actual offset and delta_train.,Keep measured error. Wall time already controls the loop.
+ph2_mmn,ph2_mmn_block,Unused,ph2_mmn_block 117-143,Audio timestamp and current clock govern the train and ISI.,Keep sound onset and offset independent.
+plr,plr_trial,Movie boundaries,plr_trial 6 via video_trial 52-93,First movie frame and blanking flip set markers and duration.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+popout,popout_trial,Image boundaries,popout_trial 51 via image_trial 68-147,First frame anchors timeout. Blanking flip supplies offset and duration.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+reading,reading_trial,Movie boundaries,reading_trial 9 via video_trial 52-93,First movie frame and blanking flip set markers and duration. English wrapper overwrites onset with READING_EN_OFFSET (91). Stream variant sets distinct keys.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+resting_pond,resting_pond_trial,Continuous control,resting_pond_trial 112-183,Sums frame intervals during clean EEG periods and stops at criterion. Codes 1-4 and 7-8 use boundaries. Clean keys 5-6 use call time.,Keep interval attribution and condition boundaries.
+resting_sensor,resting_sensor_trial,Movie boundaries,resting_sensor_trial 17 via video_trial 52-93,First movie frame and blanking flip set markers and duration. Video onset EEG 10-15 and offset 19.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+resting_sleep,resting_sleep_trial,Unused,resting_sleep_trial 23-58,Markers use call time.,Check pause and exit.
+restingstate,,No source,,No MATLAB source.,Outside denominator.
+restingvideos2,restingvideos2_trial,Movie boundaries,restingvideos2_trial 69 via video_trial 52-93,First movie frame and blanking flip set markers and duration. Registered onset by stimulus and offset EEG 19.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+rocket,rocket_trial,Unused assignment,rocket.m 269-282,The variable t is unused. Target onset code 1113 follows the first return.,No replacement needed. Preserve the relation between display and marker.
+singing,singing_trial,Unused,singing_trial 9-48,Existing manual EEG calls pass raw GetSecs.,Review timebase separately.
+speechpic,speechpic_trial,Image boundaries,speechpic_trial 32 via image_trial 68-147,First frame anchors timeout. Blanking flip supplies offset and duration. Task definitions have no EEG field.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+static_social,static_social_trial,Image boundaries,static_social_trial 7 via image_trial 68-147,First frame anchors timeout. Blanking flip supplies offset and duration.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+tactgate,tactgate_trial,Unused,tactgate_trial 105-148,Tactile and block events use call time.,Keep tactile dispatch and movie updates aligned.
+video,video_trial,Movie boundaries,video_trial 52-93,First movie frame and blanking flip set markers and duration.,"Keep first and blanking times. Check playback, gaze and skip behaviour."
+vis_ss,vis_ss_trial,Boundaries and reversals,vis_ss_trial 106-198,First onset drives duration. Codes 101-109 and 110 use display times. Reversal timestamps drive frequency estimates. Codes 111-112 default to call time.,Preserve actual transitions. Specify hardware dispatch separately.
+vissearch2,vissearch2_trial,Unused,"vissearch2_trial 143-186, 375-418",Advances animation by frame and reads the fly-in AOI after refresh.,Check animation cadence and AOI timing.
+vissearch_ox,vissearch_ox_trial,Image boundaries,vissearch_ox_trial 37 via image_trial 68-147,First frame anchors timeout. Blanking flip supplies offset and duration. Uses image_onset to select gaze rows.,"Keep first and blanking times. Check playback, gaze and skip behaviour."

@@ -6,9 +6,11 @@
 
 Keep MATLAB and Psychtoolbox (PTB) for v1. Preserve the existing task API,
 measure the participant display independently and give the operator preview
-only the time left before the next stimulus deadline. Defer a separate Python
-presenter or native Metal renderer. The proposed scheduler and qualification
-checks below still need implementation and testing.
+only the time left before the next stimulus deadline. The 15 December
+[experimental Metal path](presentation-clock.md#metal-inside-task-engine)
+retains PTB rendering and tests a different owner for final presentation.
+The [opt-in PTB scheduler and preflight](presentation-clock.md)
+are available for testing. Hardware qualification remains open.
 
 The risk we want to detect is a task that completes normally while delivering
 the wrong stimulus. In RCT1 a 15 Hz stimulus could run at 7.5 Hz if the task
@@ -56,17 +58,22 @@ does not tell us which presentation path a particular PTB window used.
 Both internal windows failed sync checks. Repeat the external comparison and
 record the active backend before attributing an improvement to it.
 
-[RefreshDisplay](../tePresenter.m) requests the main flip with `when = 0`.
-It records composition, submission and return times during animation.
+[RefreshDisplay](../tePresenter.m) defaults to `when = 0`. A continuous
+sequence requests half a refresh before each absolute target. Recording
+alone leaves the default unchanged. The optional timing file covers all
+calls including blanking flips and prompts. The original animation table
+retains its composition, submission and return times.
 [teFrameTiming](../teFrameTiming.m) computes interval diagnostics against a
 supplied nominal rate. [Preview modes](../tests/preview_timing.md) include
 an optional rate cap. The cap uses elapsed time since the last preview
-request. It does not measure the remaining participant deadline margin.
+request. Within a sequence the presenter also checks time remaining and
+can skip preview work. See the [recording procedure](presentation-clock.md)
+for the limits of the estimate and the optional Core Video capture.
 
 ## Presentation contract
 
-The following is the v1 design target. Absolute scheduling, automatic
-deadline-based preview suppression and qualification checks remain proposals.
+This contract guides testing. A software deadline check is available. Actual
+exposure, causal gaze latency and independent trigger times remain unverified.
 
 1. **Keep the existing call.** `[flipTime, flipTimeLocal] = pres.RefreshDisplay`
    returns `teGetSecs(vbl)` and the local PTB VBL time in seconds. Preserve
@@ -156,8 +163,8 @@ to their original local runs. Recordings and raw traces are held separately.
 
 ## Qualification and next experiments
 
-These are proposed checks. The [current diagnostic scripts](../tests/preview_timing.md)
-do not enforce them at session startup.
+The [preflight](../teCheckPresentation.m) and [external diagnostics](../tests/preview_timing.md)
+provide evidence. No study-wide thresholds are enforced at startup.
 
 1. **Commission each configuration.** Record engine, task, PTB, hardware,
    OS, refresh modes, scaling and preview settings. Define tolerances for

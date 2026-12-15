@@ -1,11 +1,22 @@
-function manual_gen2020_et(root, folder, smoke, skipVideos)
+function manual_gen2020_et(root, folder, smoke, skipVideos, timingHz, skipSpeech, useMetal)
 % Run the staged GEN2020 ET registry with synthetic gaze on the laptop.
 % root contains private test copies of batteries/gen2020_et and tasks.
 % Use a new output directory per session. Do not run on the lab backup.
+% Supply timingHz to record timing. In a short test, skipSpeech includes a
+% speechpic trial with separate start and image-skip Tab presses.
+% useMetal selects the external 100 Hz bench for synchronous gaze responses.
 
     if nargin < 3, smoke = false; end
     if nargin < 4, skipVideos = false; end
-    assert(isempty(Screen('Windows')) && isequal(Screen('Screens'), 0))
+    if nargin < 7, useMetal = false; end
+    assert(isempty(Screen('Windows')))
+    if useMetal
+        assert(isequal(Screen('Screens'),[0 1]) && isequal(timingHz,100))
+        displays = teMacRefresh('list');
+        assert(ismember([2 0 3440 1440 100],displays,'rows'))
+    else
+        assert(isequal(Screen('Screens'),0))
+    end
     assert(~isfolder(folder))
     mkdir(folder)
     originalPath = path;
@@ -34,19 +45,39 @@ function manual_gen2020_et(root, folder, smoke, skipVideos)
     pres = teGen2020Probe(reg);
     cleanup = onCleanup(@() pres.Shutdown());
     pres.SkipVideos = skipVideos;
+    if nargin >= 6, pres.SkipSpeech = skipSpeech; end
     pres.ProgressFile = fullfile(folder, 'progress.log');
-    pres.SkipSyncTests = true;
+    pres.SkipSyncTests = ~useMetal;
     pres.StampVideoOnSessionStart = false;
     pres.LightPatchEnabled = true;
     pres.LightPatchAutoOff = .150;
-    % Retain the lab's virtual geometry for the task coordinate calculations.
-    pres.SetMonitorDiagonal(24, 16, 9, 'inches')
+    % Keep the lab's limited stimulus area on both configurations.
+    if useMetal
+        pres.MonitorNumber = 1;
+        pres.SetMonitorDiagonal(34,3440,1440,'inches')
+        pres.PreviewInWindow = true;
+        pres.PreviewScale = .4;
+        pres.PreviewFlipMode = 'immediate';
+        pres.PreviewMaxFPS = 30;
+    else
+        pres.SetMonitorDiagonal(24, 16, 9, 'inches')
+    end
     pres.SilentMode = true;
     pres.HandleTrialErrors = false;
     pres.ClearCommandWindowDuringListExecution = false;
     pres.WindowLimitSize = [33.7, 27.0];
     pres.WindowLimitEnabled = true;
     pres.OpenWindow
+    if useMetal
+        % Keep the trial's own draw and decision order. Bound the sound
+        % commands so that their cost can be separated from presentation.
+        teStartPresentation(pres,'metal',folder,timingHz,2);
+        pres.StartTiming(timingHz,fullfile(folder,'timing.mat'),2)
+        pres.TracePlayback = true;
+    elseif nargin >= 5 && ~isempty(timingHz)
+        pres.StartTiming(timingHz, fullfile(folder, 'timing.mat'))
+        pres.TracePlayback = smoke;
+    end
     pres.EventRelays('log') = teEventRelay_Log(pres);
     tracker = teEyeTracker_replay(120);
     tracker.FollowAOIs(.22, .45, .02)
@@ -81,29 +112,49 @@ function manual_gen2020_et(root, folder, smoke, skipVideos)
     names = cellfun(@(row) row.Task, comp, 'UniformOutput', false);
     disp(unique(names))
     fprintf('COMPILED %d trials\n', numel(comp))
-    save(fullfile(folder, 'plan.mat'), 'comp')
     if smoke
         pres.ETPosthocCalibrationEnabled = false;
         selected = {'gap','vissearch_ox'};
         if skipVideos
             selected = [selected, {'emotion','ns_50faces','ns_dollhouse'}];
         end
+        if pres.SkipSpeech, selected{end+1} = 'speechpic'; end
         pres.Total = numel(selected);
+        % The saved plan must describe only the trials the checker will see.
+        items = zeros(1, pres.Total);
         for k = 1:pres.Total
             item = find(strcmp(names, selected{k}), 1);
             assert(~isempty(item))
-            pres.ExecuteList('tasks', item, 1)
+            items(k) = item;
+        end
+        comp = comp(items);
+        save(fullfile(folder, 'plan.mat'), 'comp', 'items')
+        for k = 1:pres.Total
+            pres.ExecuteList('tasks', items(k), 1)
         end
     else
+        save(fullfile(folder, 'plan.mat'), 'comp')
         pres.Total = numel(comp);
         pres.ExecuteList('tasks')
     end
     pres.EndSession()
     assert(pres.TrialCount == pres.Total)
-    if skipVideos
+    if pres.TracePlayback
+        playback = cell2table(pres.Playback,'VariableNames',{'TrialGUID','StartSecs','EndSecs'});
+        save(fullfile(folder,'playback.mat'),'playback')
+    end
+    if skipVideos || pres.SkipSpeech
         % Confirm actual delivery independently of the lab's skipped flag.
         log = pres.Log;
         tab = log(cellfun(@(r) strcmp(r.topic, 'synthetic_tab'), log));
+    end
+    if pres.SkipSpeech
+        expected = nnz(strcmp(names,'speechpic'));
+        if smoke, expected = 1; end
+        assert(nnz(cellfun(@(r) strcmp(r.data, 'speechpic_trial'), tab)) == expected)
+        assert(nnz(cellfun(@(r) strcmp(r.data, 'image_trial'), tab)) == expected)
+    end
+    if skipVideos
         delivered = nnz(cellfun(@(r) strcmp(r.data, 'video_trial'), tab));
         if smoke
             expected = 3;

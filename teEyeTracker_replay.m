@@ -110,6 +110,12 @@ classdef teEyeTracker_replay < teEyeTracker
                 'TESeconds', origin, 'Samples', height(samples));
         end
 
+        function time = LatestSampleTE(obj)
+        % Latest delivered sample before drawing, not evidence of fixation.
+            time = obj.prBufferLastUpdate;
+            if isempty(time), time = nan; end
+        end
+
         function gaze = UpdateGaze(obj, pollTime)
         % Deliver every due sample once. A gap in the trace stays empty.
         % Tests may supply a fixed GetSecs time to exercise exact boundaries.

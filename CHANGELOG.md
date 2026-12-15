@@ -6,6 +6,263 @@ how the change was checked. Group entries under a release number when tagged.
 
 ## Unreleased
 
+### 2026-12-15 — Queued FaceERP in the companion tasks
+
+- FaceERP 5 uses PlaySequence on the external Metal setup. The
+  [timing review](docs/faceerp.md) matched 648 phase events to confirmed
+  drawables across 216 trials. Within-trial throughput rose from 95.4 to
+  98.7 Hz. Median image exposure changed from 520.1 to 500.1 ms.
+- A final 36-trial rerun checked all 108 restored lightpatch log entries.
+  The tests used the log relay. Physical EEG timing is still unverified.
+
+### 2026-12-15 - asynchronous Metal presentation
+
+- On the 100 Hz external Metal setup, ordinary calls now prefetch a
+  drawable and return with at most one frame pending. The task may receive
+  a future estimate. Use `RefreshDisplay('confirmed')` at boundaries or
+  `MetalAsync = false` for synchronous calls. Rebuild both native components.
+- Timing MAT files retain the task return and predicted onset alongside
+  confirmed times and the prediction error. The original numeric task
+  outputs remain as returned. Buffered markers and queued sequences still
+  use confirmed times. PTB startup and flip behaviour are unchanged.
+- The [comparison](docs/async-metal.md) covers the master task replay,
+  FastERP compatibility and the outstanding movement issue in ms.
+
+### 2026-12-15 — 1.0-alpha.1 on Apple silicon
+
+- The [v1 guide](docs/v1-alpha.md) covers the repeatable native build,
+  explicit PTB or Metal startup, preflight and task updates. Normal startup
+  keeps the test harness off the path. PTB remains the default.
+- The tracker retains taskversion on each trial. Software records the
+  runtime, backend and source digests with trial GUIDs. A resumed run
+  preserves its earlier software record when available.
+- The timing summary reports repeated two-refresh intervals, slower
+  animation and measured vis_ss icon rates. Untargeted intervals have no
+  deadline estimate. The queued path is active in companion vis_ss v4 on
+  Metal. The harness uses staged companion tasks and study materials.
+- On one 100 Hz M1 Pro setup all 42 master entries, 23 RCT1 blocks and
+  90 GEN2020 trials completed. RCT1 and GEN2020 event order and ownership
+  matched their prior queued and direct references. Master fields and
+  bounce counts still need review. See the guide for the optical, OBS,
+  serial loopback and sample-to-reward results and remaining hardware work.
+
+### 2026-12-15 — Correct online GAP counts
+
+- The external master and staged GEN2020 GAP version 5 use the displayed
+  target side to select the opposite region in both standard and EEG
+  trials. The permitted proportion remains at most 25%. This affects
+  online flags and counts. Offline validity and both SRT definitions are unchanged.
+- [Replay and boundary checks](docs/presentation-clock.md#gap-online-validity)
+  passed on the development Mac. The same saved synthetic gaze now yields
+  60/60 valid trials, up from 24/60.
+
+### 2026-12-15 — Record a second SRT in the external GAP task
+
+- GAP version 4 adds [sample-based SRT and both endpoints](docs/presentation-clock.md#gap-sample-based-srt)
+  alongside the historical command interval. The master and staged GEN2020
+  trials hold the initial reward size until the first throb keyframe.
+  Event order, validity and the EEG variant are unchanged.
+- Verified 24 simulated trials against frame, event and gaze records.
+  Seven AOI and SRT tests passed. The GEN2020 smoke test now saves only
+  its selected trials with their original indices. Its two-trial plan
+  passed the checker. Full runs retain the complete plan.
+
+### 2026-12-15 — Test gaze polling after presentation in GAP
+
+- [Four private 12-trial runs](docs/presentation-clock.md#polling-after-the-wait-in-gap)
+  with the earlier GAP hit check saved a mean 11.6 ms from simulated shift
+  to reward when polling late. Animation intervals above 25 ms rose from
+  4.4% to 23.7%. The presenter and lab task retain their existing order.
+
+### 2026-12-15 — Remove the stimulus lookup stall after playback starts
+
+- [teCollection.LookupIndex](teCollection.m) compares scalar stimulus handles
+  by identity. Play and stop still find all matching entries. Key and other
+  object lookups retain their previous behaviour. No task or recorded field
+  changed. The earlier return can change later event times and trial validity.
+- On the development Mac, 11 collection, AOI and replay tests passed.
+  In a [12-trial GAP replay](docs/presentation-clock.md#gap-after-the-stimulus-lookup-fix)
+  median reward PlayStim took 1.83 ms. Both replays guarded a zero-size
+  animation in private copies. Only the second moved the gaze check.
+  The optional GAP review now splits drawing, submission and presentation.
+
+### 2026-12-15 — Measure GEN2020 gaze responses on the external display
+
+- Extended the [GEN2020 ET test](docs/native-development.md#gen2020-et-on-the-external-display)
+  with opt-in synchronous Metal and playback tracing. The optional second
+  GAP review output separates dwell, gaze updates, task decisions, sound
+  startup and presentation. Existing study scripts and output fields are unchanged.
+- [All 90 trials completed](docs/presentation-clock.md#gen2020-gaze-responses-on-metal).
+  Event order and schema matched the earlier run. Only 24 of 60 correct GAP
+  shifts passed the lab validity rule. Two short private controls isolated
+  the reward playback delay and one extra update in the task loop.
+
+### 2026-12-15 — Queue prepared frames and buffer participant markers
+
+- Added [CaptureFrame and PlaySequence](tests/metal/README.md#playing-a-sequence-in-a-task)
+  for the experimental live Metal presenter. Ordered sequences retain all
+  images. VSSR can resynchronise to the refresh grid after a hold.
+- Raw and registered events now accept `'on_next_refresh'`. Existing numeric
+  calls keep their immediate behaviour. The optional native serial relay
+  records write times separately from the event time.
+- [RCT1 checks](docs/presentation-clock.md#queued-vssr-and-buffered-events)
+  recorded all 23 entries of the abbreviated battery. The matched phone
+  comparison found 162 original and 310 queued icon onsets. Trial fields
+  were preserved. Fourteen automated checks passed. Mac loopback tests
+  covered three serial formats, with no physical EEG hardware connected.
+  The study source and default presentation backend were unchanged.
+
+### 2026-12-15 — Trace use of display times and EEG events
+
+The [battery audit](docs/task-compatibility.md#who-uses-the-returned-display-time)
+classifies 42 task entries and checks display and dispatch times in saved
+logs. It identifies an English reading marker mismatch and delayed ERP event
+dispatch. No task, relay or recorded data changed.
+
+### 2026-12-15 — Test single-refresh confirmation on the external Mac display
+
+Recorded [native tests with the Pixel](docs/presentation-clock.md#waiting-for-the-next-refresh).
+Neither native full screen nor requesting one frame from the display link
+sustained 100 updates/s when each draw waited for the preceding confirmation.
+The probe lives outside the checkout. No TE behaviour or data format changed.
+
+### 2026-12-15 — Profile simulated gaze through Metal
+
+Added an optional profiling build and two bench tests for gaze response.
+The [profile](docs/presentation-clock.md#gaze-latency-profile) covers 3,840
+TE draws, a 1,600-draw control and separate cached-image tests. A fresh
+poll reduced median response from 44.7 to 29.0 ms with preview. The tests
+write separate timing files. Task defaults and study data are unchanged.
+
+### 2026-12-15 — Experimental Metal presentation from TE
+
+- Added opt-in `tePresenter.StartMetal`, live frame transfer, confirmed
+  display times, [camera and GAP tests](tests/metal/README.md#te-integration)
+  and a shared Metal battery mode. Ordinary calls still wait for presentation.
+  The [queued RCT1 test](docs/presentation-clock.md#metal-inside-task-engine)
+  changes only a staged trial and records native times in the separate clock.
+  No study source or default PTB path was switched to Metal.
+- The Pixel counted all 620 icon onsets across two queued runs. The ordinary
+  path remained near 50 updates/s. Five repeated GAP rewards spent about
+  100 ms in PlayStim. All 28 focused tests passed. The battery retained five
+  existing failures and two tasks differed in event count.
+
+### 2026-12-15 — GPU activity and flicker phase
+
+- Added an [optional GPU logger](tests/metal/README.md#optional-gpu-diagnostics)
+  for the M1 Pro. [Sixteen desktop runs and two Pixel recordings](docs/presentation-clock.md#desktop-gpu-activity-and-flicker-phase)
+  tested background activity and a separate phase correction prototype.
+  The 30 Hz operator preview stayed on. No production presenter, RCT1 task,
+  data schema or machine settings changed.
+
+### 2026-12-15 — Direct display on the M1 Pro
+
+- [The Metal HUD and 16 bench runs](docs/presentation-clock.md#checking-direct-display-on-the-m1-pro)
+  showed lower presentation latency with an explicit black external window
+  background. Repeated frames persisted with a live preview. No production
+  settings, study tasks or output formats changed.
+
+### 2026-12-15 — Operator screen and preview timing
+
+- A [16-run Metal comparison](docs/presentation-clock.md#operator-screen-comparison)
+  found fewer repeated refreshes when a plain background hid the desktop,
+  including with a live 30 Hz preview. The pilot used a separate bench
+  renderer. No change to the presenter, study files or operator controls.
+
+### 2026-12-15 — Experimental native Metal presentation
+
+- Added an isolated [Metal host and C++ MEX](tests/metal/README.md) for
+  preloaded images and optical counters. The M1 Pro sustained near 100 Hz
+  with delayed per-frame feedback. A minute-long 6,000-frame check recorded
+  three double intervals. The MEX rejected invalid codes and surfaced an
+  intentional underrun. No existing task, presenter default or output
+  schema changed.
+
+### 2026-12-15 — Localising the external slowdown
+
+- [Plain PTB tracing and two Pixel controls](docs/presentation-clock.md#where-the-second-refresh-goes)
+  placed the delay after submission. Disabling the presentation wait took
+  the rate from 50 to 95–100 images/s but lost timestamps and still held
+  occasional frames. No changes to the presenter, tasks or study data.
+
+### 2026-12-15 — External monitor and Pixel validation
+
+- [Camera checks on the native M1 Pro](docs/presentation-clock.md#external-monitor-on-15-december-2026)
+  reproduced half-rate flicker at 60 Hz. Plain PTB also advanced at about
+  50 frames/s on a 100 Hz monitor with and without the TE display link.
+  PTB and matched Core Video intervals agreed with the phone. The regular
+  display clock alone missed the slowdown. Keep this setup out of
+  timing-critical acquisition. No runtime, task or data format changes.
+
+### 2026-12-15 — Internal-panel OBS comparison
+
+- [Four matched batteries](docs/master-timing.md#obs-on-the-internal-panel)
+  and separate scheduled checks measured the effect of OBS capture and
+  recording. One Apple VT trial slowed to 10 Hz for 19 cycles. No sustained
+  frequency halving was observed. No task code or data format changed.
+
+### 2026-12-15 — Native Mac GStreamer upgrade
+
+- The development Mac's [native PTB build](docs/native-development.md#native-matlab-runtime-on-15-december-2026)
+  uses GStreamer 1.28.10 from the user framework folder. The system
+  installation and study tasks are unchanged.
+- The full battery shut down cleanly with unchanged task statuses and
+  row counts. After correcting PTB's separate GObject load path, three
+  sound reload checks and a five-block battery also completed cleanly.
+
+### 2026-12-15 — Reproducing the macOS audio hangs
+
+- Added a [standalone GStreamer test](docs/native-development.md#investigating-macos-audio-hangs)
+  for position queries and shutdown. Both original Mac stalls reproduced
+  with one muted WAV on 1.20.3. Two native samples of each stall matched
+  the waits in the MATLAB traces. The PsychPortAudio control completed
+  225 silent plays. No changes to task behaviour, recorded data or the
+  installed runtime.
+
+### 2026-12-15 — Shared master battery and AOI overlay
+
+- [Run several lists in one TE session](docs/master-timing.md#one-session-for-several-tasks).
+  Repeated tasks get their own timing and input files, linked to the shared
+  tracker by log ranges. The isolated entry point remains available.
+- Audited 37 completed blocks in one Mac session. All matched isolated
+  field names and row counts. Five existing tasks failed. After the tracker
+  saved, CoreAudio hung on GStreamer shutdown. Added explicit fixation
+  sound stops between lists. A five-block repeat shut down successfully.
+  All 42 automated tests passed on the development Mac.
+- Omit stale AOI textures from compositing when areas have been cleared.
+  This changes overlay visibility only. No extra display flips or changes to
+  recorded gaze. Preview readback on the Mac confirmed zero residual pixels
+  with an empty collection, including the transition from GAP to video.
+
+### 2026-12-15 — Master task timing harness
+
+- [Replay the master task tree](docs/master-timing.md) with isolated
+  sessions, staged media, simulated gaze and operator input. Reports
+  distinguish timing evidence, partial failures and task data checks.
+  No study task, participant data format or default timing behaviour changed.
+- Checked 48 folders on the internal Mac panel. Four exclusions, one
+  chooser and one empty folder left 42 presentation entries. Of these,
+  34 recorded, three need review and five failed. Diagnostic changes
+  were confined to private copies. All 40 automated tests passed.
+  External timing and physical exposure remain unverified.
+
+### 2026-12-15 — Opt-in presentation timing and real-task replay
+
+- [Recording and scheduling](docs/presentation-clock.md) preserve the existing
+  presenter return values and animation table. The new MAT file captures
+  scheduled and isolated calls, preview decisions, replay samples, event
+  dispatch and optional Core Video predictions. The opt-in preflight reports
+  software failures. No hardware configuration has been qualified.
+- Sequences use absolute targets and can suppress previews. LightPatchOn
+  accepts an optional flip count. The no-argument timeout remains unchanged.
+  Added a second synthetic Tab for short speechpic checks.
+- [Native results](docs/presentation-clock.md#internal-results-on-1415-december-2026)
+  cover 38 passing tests, fixed replay, two 90-trial runs, shorter shared
+  tasks, audio checks, first-use costs and injected delays. The full task
+  outputs agreed on schema and event order. Short vis_ss event counts
+  varied with loop rate. Investigate cold starts and reward playback.
+  No lab tasks, study files or trial measurements were rewritten.
+
 ### 2026-12-14 — Preserve partial results from interrupted trials
 
 - [Trial recovery](docs/native-development.md#recovering-interrupted-trials)

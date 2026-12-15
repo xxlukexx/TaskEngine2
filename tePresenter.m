@@ -72,6 +72,9 @@ classdef tePresenter < handle
             {'blocking', 'queued', 'immediate'})} = 'immediate'
         PreviewMaxFPS (1,1) double {mustBePositive} = Inf
         EnableFastDrawBuffer = true
+        % On Metal allow one unconfirmed frame between calls. Set false
+        % before opening for the original synchronous timestamp contract.
+        MetalAsync (1,1) logical = true
         % messaging
         ExitTrialNow = false
         PauseRequested = false
@@ -87,6 +90,8 @@ classdef tePresenter < handle
     end
     
     properties (SetAccess = private)
+        PresentationClock = []
+        MetalActive = false
         % lsl
         LSL_Library
         % pause
@@ -235,12 +240,19 @@ classdef tePresenter < handle
         % light patch
         prLightPatchStatus = false
         prLightPatchOnset = nan
+        prPatchFlips = nan
         % sound
         prSoundDevicePtr
         prSoundBuffer
         prSoundBufferStim
         prSoundBufferIdx = 1
         % session management
+        prFrameEvents = {}
+        prFrames = {}
+        prPlaying = false
+        prPendingMetalID = 0
+        prPendingTimingRow = 0
+        prPendingReturn = nan
         prEEGHeartbeat = []
         prSessionStarted = false
         prSessionStartTime = nan;
@@ -310,8 +322,8 @@ classdef tePresenter < handle
     
     properties (Constant)
         % general
-        CONST_VERSION_NO = 0.91
-        CONST_VERSION_STR = 'Beta'
+        CONST_VERSION_NO = 1.0
+        CONST_VERSION_STR = 'alpha.1'
         CONST_DEF_BUFFER_SIZE = 1e5;
         CONST_DEF_DRAW_BUFFER_SIZE = 1e3;
         CONST_SUPPORTED_STIM_FORMATS = {'PNG', 'TIF', 'TIFF', 'GIF',...
@@ -393,7 +405,7 @@ classdef tePresenter < handle
         % display title and version
         
             teTitle('\n\tTask Engine\n\tVersion %s (%s)\n',...
-                num2str(obj.CONST_VERSION_NO), obj.CONST_VERSION_STR);
+                sprintf('%.1f',obj.CONST_VERSION_NO), obj.CONST_VERSION_STR);
             teLine;
             
             % splash screen
@@ -1124,7 +1136,263 @@ classdef tePresenter < handle
             end
         end
 
+        function StartMetal(obj, folder)
+        % Experimental external display on the M1 Pro. PTB retains all
+        % drawing, media and preview resources. Start before timing a task.
+            assert(obj.prWindowOpen && ~obj.MetalActive && isempty(obj.PresentationClock))
+            assert(ismac && obj.MonitorNumber == 1 && ~obj.MonoScreenMode && ...
+                isequal(Screen('Rect', obj.prWindowPtr), [0 0 3440 1440]) && ...
+                abs(Screen('NominalFrameRate', 1) - 100) < .2, ...
+                'This experiment requires the 3440 x 1440 external screen at 100 Hz.')
+            assert(~isfolder(folder), 'Supply a new Metal recording folder.')
+            mkdir(folder)
+            teMetal('live', char(folder))
+            obj.MetalActive = true;
+        end
+
+        function CancelFrameEvents(obj)
+        % Explicitly abandon markers if the task decides not to show a frame.
+            obj.prFrameEvents = {};
+        end
+
+        function frame = CaptureFrame(obj, white)
+        % Store a static composite for the next PlaySequence call.
+        % The optional flag sets the light sensor square for this image.
+            if nargin < 2, white = false; end
+            validateattributes(white,{'logical'},{'scalar'})
+            assert(obj.MetalActive && ~obj.prPlaying && ~obj.LightPatchStatus)
+            assert(~white || obj.LightPatchEnabled,'Enable the light patch before capturing it.')
+            assert(~obj.DrawGazeOnMainWindow && ~obj.DrawETFaceOnMainWindow, ...
+                'A captured sequence cannot include a changing gaze overlay.')
+            frame = numel(obj.prFrames)+1;
+            assert(frame<=8,'A sequence supports up to eight distinct composites.')
+            image.stim = obj.prDrawBufferStim(1:obj.prDrawBufferIdx-1);
+            assert(~any(cellfun(@(s) s.isMovie,image.stim)),'Use static stimuli for sequences.')
+            image.white = white;
+            if obj.LightPatchEnabled
+                obj.prLayers('light_patch').drawOnWindow = true;
+                obj.prLayers('light_patch').drawOnPreview = true;
+            end
+            resetPatch = onCleanup(@() obj.resetCapturePatch());
+            obj.prLightPatchStatus = white;
+            obj.Draw(false)
+            obj.CompositeMainWindow
+            obj.captureMetalFrame(frame)
+            image.preview = Screen('OpenOffscreenWindow',obj.prWindowPtr,[],Screen('Rect',obj.ptr));
+            obj.prFrames{frame} = image;
+            Screen('DrawTexture',image.preview,obj.ptr)
+            obj.prDrawBufferIdx = 1;
+            clear resetPatch
+            obj.DrawBackColour
+        end
+
+        function [onset, offset, times, slots] = PlaySequence(obj, sequence)
+        % Present captured images while MATLAB continues input and preview.
+        % Times use the TE clock. Offset is the first presentation of the
+        % last slot, so append a blank to time the end of a stimulus.
+            assert(~obj.prPlaying,'A sequence is already playing.')
+            cleanup = onCleanup(@() obj.finishSequence());
+            pending = obj.prFrameEvents;
+            obj.CancelFrameEvents()
+            if isnumeric(sequence), sequence = teSequence(sequence); end
+            assert(isa(sequence,'teSequence') && isscalar(sequence))
+            assert(obj.MetalActive && all(sequence.Frames<=numel(obj.prFrames)), ...
+                'Capture the sequence images in this Metal window first.')
+            assert(obj.prDrawBufferIdx==1 && ~obj.LightPatchStatus)
+            assert(isempty(obj.prPreviewPtr) || strcmp(obj.PreviewFlipMode,'immediate'), ...
+                'Use the immediate preview for queued presentation.')
+            assert(isempty(obj.PresentationClock) || ~obj.PresentationClock.Active)
+            assert(isempty(obj.prEEGHeartbeat) || obj.EEGHeartbeatSuppressed, ...
+                'An active heartbeat requires individual display calls.')
+
+            % Map multi-refresh epochs to their first actual presentation.
+            % Single-slot events are never carried forward to a different slot.
+            frames = sequence.Frames;
+            epoch = sequence.Epoch;
+            n = numel(frames);
+            items = sequence.Events;
+            items{1} = [pending items{1}];
+            required = find(~cellfun(@isempty,items));
+            routes = cell(1,n);
+            serial = zeros(0,n);
+            for k = required
+                [routes{k}, bytes] = obj.prepareFrameEvents(items{k});
+                if ~isempty(bytes), serial(1:numel(bytes),k) = bytes; end
+            end
+
+            times = nan(n,1);
+            slots = nan(n,1);
+            sent = false(1,n);
+            count = 0;
+            offset = NaN;
+            nextPoll = 0;
+            nextPreview = 0;
+            deadline = GetSecs + n/100 + 5;
+            obj.prPlaying = true;
+            teMetal('play',frames,double(sequence.PhaseLocked),epoch,serial)
+            while count<n
+                [rows,~] = teMetal('poll');
+                for j = 1:size(rows,1)
+                    row = rows(j,:);
+                    count = count+1;
+                    slot = min(n,row(9));
+                    assert(row(8) && row(6)>0 && row(2)==frames(slot), ...
+                        'teSequence:Confirmation','Missing or mismatched presentation.')
+                    if count>1
+                        assert(row(6)>previous && row(9)>slots(count-1), ...
+                            'teSequence:Confirmation','Out-of-order presentation.')
+                    end
+                    previous = row(6);
+                    when = teGetSecs(previous);
+                    times(count) = when;
+                    slots(count) = row(9);
+                    image = obj.prFrames{row(2)};
+                    group = epoch(slot);
+                    if ~sent(group) && ~isempty(routes{group})
+                        obj.dispatchFrameEvents(routes{group},when,row(1)-count+group)
+                        sent(group) = true;
+                    end
+                    if slot==n && isnan(offset), offset = when; end
+                    obj.LogMetalFrame(row,when,count==1,image.white,numel(image.stim),image.stim)
+                end
+
+                now = GetSecs;
+                if now>=nextPoll
+                    obj.KeyUpdate
+                    if obj.ExitTrialNow || obj.KeyPressed(obj.KB_MOVEON)
+                        error('teSequence:Aborted','Operator interrupted the sequence.')
+                    end
+                    if obj.EyeTracker.Valid, obj.EyeTracker.Update, end
+                    nextPoll = now+.005;
+                end
+                % Even an uncapped preview needs at most one update per
+                % new confirmation. Empty polls must not repaint the laptop.
+                if ~isempty(rows) && now>=nextPreview && ~isempty(obj.prPreviewPtr)
+                    Screen('DrawTexture',obj.ptr,image.preview)
+                    obj.PreviewMetalFrame(image.white)
+                    nextPreview = now+1/obj.PreviewMaxFPS;
+                end
+                assert(now<deadline,'teSequence:Timeout','Timed out waiting for Metal.')
+                if isempty(rows), WaitSecs('YieldSecs',.0005); end
+            end
+            obj.prPlaying = false;
+            obj.DrawBackColour
+            onset = times(1);
+            missed = required(~sent(required));
+            if ~isempty(missed)
+                error('teSequence:MissedMarker','No presentation for marker slots %s.',mat2str(missed))
+            end
+        end
+
+        function StageMetalFrame(obj, image, white)
+        % Retain a static TE composite for a queued optical test. Preparing
+        % an image does not count as showing it or mark it as drawn.
+            assert(obj.MetalActive && obj.LightPatchEnabled && ~obj.LightPatchStatus)
+            assert(~obj.DrawGazeOnMainWindow && ~obj.DrawETFaceOnMainWindow)
+            obj.prLayers('light_patch').drawOnWindow = true;
+            obj.prLayers('light_patch').drawOnPreview = true;
+            obj.prLightPatchStatus = white;
+            obj.Draw(false)
+            obj.CompositeMainWindow
+            obj.captureMetalFrame(image)
+            obj.prDrawBufferIdx = 1;
+            obj.prLightPatchStatus = false;
+            obj.DrawBackColour
+        end
+
+        function PreviewMetalFrame(obj, white)
+        % Draw a fresh preview of the most recently confirmed image.
+            assert(obj.MetalActive && strcmp(obj.PreviewFlipMode,'immediate'))
+            obj.prLightPatchStatus = white;
+            obj.Draw(false)
+            obj.UpdatePreview
+            obj.CompositePreviewWindow
+            Screen('Flip', obj.prPreviewPtr, 0, 0, 2);
+            obj.prDrawBufferIdx = 1;
+            obj.prLightPatchStatus = false;
+            obj.DrawBackColour
+        end
+
+        function LogMetalFrame(obj, row, flipTime, first, white, visible, stim)
+        % A queued frame has native timestamps but no PTB flip or poll.
+        % Leave unrelated fields missing in the presentation clock.
+            clock = obj.PresentationClock;
+            if iscell(stim)
+                for k = 1:numel(stim), stim{k}.DrawnTimestamp = flipTime; end
+            elseif visible
+                stim.DrawnTimestamp = flipTime;
+            end
+            if isempty(clock), return, end
+            assert(obj.MetalActive && ~clock.Active)
+            values = nan(1,29);
+            values([1 2 5 6 7 8]) = [row(3) row(5) row(6) row(6) flipTime row(7)];
+            values([13 14 15 20 21]) = [0 white visible obj.Animating first];
+            clock.Record(obj.prCurrentTask, obj.prCurrentTrialGUID, values)
+        end
+
+        function StartTiming(obj, hz, file, displayID)
+        % Record all presentation calls, including those outside animation.
+        % Choose the intended display rate and a new output file per run.
+            assert(obj.prWindowOpen && isempty(obj.PresentationClock), ...
+                'Open the window and finish any previous recording first.')
+            if nargin < 4, displayID = []; end
+            obj.confirmMetalFrame()
+            setup.monitor = obj.MonitorNumber;
+            if obj.MetalActive
+                assert(hz == 100 && isequal(displayID, 2))
+                setup.backend = 'Metal live';
+                setup.metalAsync = obj.MetalAsync;
+            end
+            setup.resolution = Screen('Resolution', obj.MonitorNumber);
+            setup.ptbInterval = obj.TargetFrameTime;
+            setup.nominalHz = Screen('NominalFrameRate', obj.MonitorNumber);
+            setup.window = Screen('Rect', obj.prWindowPtr);
+            setup.previewMonitor = obj.PreviewMonitorNumber;
+            setup.previewMaxFPS = obj.PreviewMaxFPS;
+            setup.skipSyncTests = Screen('Preference', 'SkipSyncTests');
+            setup.preview = obj.PreviewFlipMode;
+            setup.matlab = version;
+            setup.ptb = PsychtoolboxVersion;
+            [setup.localSecs, setup.wallSecs] = GetSecs('AllClocks');
+            timing = tePresentationClock(hz, file, setup);
+            timing.StartDisplayLink(displayID)
+            obj.PresentationClock = timing;
+        end
+
+        function StopTiming(obj)
+        % Save independently of tracker files. Safe after a prior EndSession.
+            obj.confirmMetalFrame()
+            timing = obj.PresentationClock;
+            if isempty(timing), return, end
+            timing.Save()
+            obj.PresentationClock = [];
+            % Reporting must not jeopardise tracker cleanup or the raw MAT file.
+            try
+                if timing.Count > 0 && ~isempty(timing.OutputFile)
+                    report = teTimingReport(timing.OutputFile);
+                    [folder,name] = fileparts(timing.OutputFile);
+                    file = fullfile(folder,[name '_summary.csv']);
+                    assert(~isfile(file),'Report already exists at %s.',file)
+                    writetable(report,file)
+                    fprintf('Timing report %s. %d slow rows (%d half-rate), %d flicker warnings.\n', ...
+                        file, nnz(report.SustainedSlow), nnz(report.SustainedHalfRate), nnz(report.RateWarning))
+                end
+            catch reportError
+                warning('teTiming:Report','Could not summarise %s. %s', ...
+                    timing.OutputFile,reportError.message)
+            end
+        end
+
         function [flipTime, flipTimeLocal] = RefreshDisplay(obj, varargin)
+        % Metal normally returns a predicted onset in both time bases.
+        % Request 'confirmed' to wait for the current presentation.
+            assert(~obj.prPlaying,'Use the sequence preview during playback.')
+            pending = obj.prFrameEvents;
+            if ~isempty(pending)
+                obj.CancelFrameEvents()
+                [routes, bytes] = obj.prepareFrameEvents(pending);
+            end
+            if ~isempty(obj.prFrames), obj.clearFrames(), end
             
             if ~obj.prWindowOpen
                 error('Window must be open.')
@@ -1166,14 +1434,43 @@ classdef tePresenter < handle
                 previewBeampos = nan;
                 tm(1) = teGetSecs(entry) * 1000;
 
+                timing = obj.PresentationClock;
+                scheduled = ~isempty(timing) && timing.Active;
+                target = nan;
+                when = 0;
+                if scheduled
+                    [target, when] = timing.NextFlip();
+                end
+                % Suppress optional drawing early and check again after input.
+                budgetSkipped = scheduled && flipPreview && ...
+                    ~timing.PreviewFits(entry, target);
+                if budgetSkipped
+                    drawPreview = false;
+                    flipPreview = false;
+                end
+                sample = nan;
+                if ~isempty(timing) && isa(obj.EyeTracker, 'teEyeTracker_replay')
+                    sample = obj.EyeTracker.LatestSampleTE();
+                end
+
                 % check for in-progress async flip
-                Screen('AsyncFlipEnd', obj.prWindowPtr);
+                if obj.MetalActive
+                    assert(~scheduled, 'PTB flip scheduling cannot control Metal.')
+                else
+                    Screen('AsyncFlipEnd', obj.prWindowPtr);
+                end
 
                 % if light patch has been on for longer than LightPathAutoOff
                 % then set it to off
-                if obj.LightPatchStatus &&...
-                        teGetSecs - obj.prLightPatchOnset > obj.LightPatchAutoOff
-                    obj.prLightPatchStatus = false;
+                if obj.LightPatchStatus
+                    if isnan(obj.prPatchFlips)
+                        expired = teGetSecs - obj.prLightPatchOnset > obj.LightPatchAutoOff;
+                    else
+                        expired = obj.prPatchFlips == 0;
+                    end
+                    if expired
+                        obj.prLightPatchStatus = false;
+                    end
                 end                         
             
             % draw buffer and flip screen
@@ -1183,12 +1480,32 @@ classdef tePresenter < handle
                 bufferedStimuli = obj.prDrawBufferIdx - 1;
                 lightPatchWhite = obj.LightPatchStatus;
                 drawStart = GetSecs;
-                obj.Draw
+                if scheduled && ~drawPreview
+                    obj.Draw(false)
+                else
+                    obj.Draw
+                end
                 compositeStart = GetSecs;
                 obj.CompositeMainWindow
                 submit = GetSecs;
                 tm(2) = tm(1) + (submit - entry) * 1000;
-                Screen('AsyncFlipBegin', obj.prWindowPtr, 0, [], 0);
+                frameID = 0;
+                % Buffered markers and heartbeats require this frame's
+                % confirmation before dispatch. Never issue them on a guess.
+                ahead = obj.MetalActive && obj.MetalAsync && isempty(pending) && ...
+                    isempty(obj.prEEGHeartbeat) && ~ismember('confirmed',varargin);
+                if ahead
+                    obj.captureMetalFrame(0)
+                elseif obj.MetalActive
+                    obj.captureMetalFrame(1)
+                    if ~isempty(pending) && ~isempty(bytes)
+                        teMetal('play',1,0,1,bytes)
+                    else
+                        teMetal('play', 1)
+                    end
+                else
+                    Screen('AsyncFlipBegin', obj.prWindowPtr, when, [], 0);
+                end
                 submitted = GetSecs;
             
             % capture screen
@@ -1217,9 +1534,32 @@ classdef tePresenter < handle
             % eye tracker
             
                 if ~goFast
-                    obj.UpdateEyeTracker
+                    skipOverlay = scheduled && ~obj.DrawGazeOnMainWindow && ...
+                        ~obj.DrawETFaceOnMainWindow && ...
+                        (~drawPreview || ~timing.PreviewFits(GetSecs, target));
+                    if skipOverlay
+                        if obj.EyeTracker.Valid
+                            obj.EyeTracker.Update
+                        end
+                    else
+                        obj.UpdateEyeTracker
+                    end
                 end
                 tm(7) =  teGetSecs * 1000;
+                pollEnd = nan;
+                delivered = nan;
+                if ~goFast && ~isempty(timing) && obj.EyeTracker.Valid
+                    pollEnd = GetSecs;
+                    if isa(obj.EyeTracker, 'teEyeTracker_replay')
+                        delivered = obj.EyeTracker.LatestSampleTE();
+                    end
+                end
+                budgetSkipped = budgetSkipped || (scheduled && flipPreview && ...
+                    ~timing.PreviewFits(GetSecs, target));
+                if budgetSkipped
+                    drawPreview = false;
+                    flipPreview = false;
+                end
             
             % draw preview
             
@@ -1265,12 +1605,38 @@ classdef tePresenter < handle
             % error (seconds) and beam position. Only convert timestamps.
 
                 mainWait = GetSecs;
-                [vbl, stimOnset, flipEnd, tm(14), tm(13)] = ...
-                    Screen('AsyncFlipEnd', obj.prWindowPtr);
+                if obj.MetalActive
+                    % The new capture is already in flight while we collect
+                    % its predecessor. A stale clock forces a confirmed return.
+                    obj.confirmMetalFrame()
+                    stimOnset = nan;
+                    if ahead
+                        [stimOnset,frameID] = teMetal('predict');
+                    end
+                    if isfinite(stimOnset)
+                        obj.prPendingMetalID = frameID;
+                    else
+                        stimOnset = teMetal('wait');
+                    end
+                    vbl = stimOnset;
+                    flipEnd = GetSecs;
+                else
+                    [vbl, stimOnset, flipEnd, tm(14), tm(13)] = ...
+                        Screen('AsyncFlipEnd', obj.prWindowPtr);
+                end
                 mainReturned = GetSecs;
+                if lightPatchWhite && obj.prPatchFlips > 0
+                    obj.prPatchFlips = obj.prPatchFlips - 1;
+                end
                 flipTimeLocal = vbl;
                 tm(9:11) = teGetSecs([vbl, stimOnset, flipEnd]);
                 flipTime = tm(9);
+                if obj.prPendingMetalID>0, obj.prPendingReturn = flipTime; end
+                if ~isempty(pending)
+                    assert(isfinite(stimOnset) && stimOnset>0 && vbl>0, ...
+                        'tePresenter:Unconfirmed','No confirmed participant frame for event.')
+                    obj.dispatchFrameEvents(routes,flipTime,0)
+                end
 
                 % give timestamps to stim in the draw buffer
                 if obj.prDrawBufferIdx > 1
@@ -1332,6 +1698,23 @@ classdef tePresenter < handle
                 end
                 finished = GetSecs;
 
+            if scheduled && isfinite(previewSubmitted)
+                costStart = previewStart;
+                if isnan(costStart), costStart = previewSubmit; end
+                timing.ObservePreview(previewSubmitted - costStart)
+            end
+            % This record includes isolated flips without changing TimingData.
+            if ~isempty(timing)
+                timing.Record(obj.prCurrentTask, obj.prCurrentTrialGUID, ...
+                    [entry, submit, submitted, target, vbl, stimOnset, flipTime, ...
+                    finished, previewStart, previewSubmit, previewSubmitted, ...
+                    previewReturned, budgetSkipped, lightPatchWhite, ...
+                    bufferedStimuli, sample, pollEnd, when, tm(14), ...
+                    obj.prAnimating, obj.prAnimating && obj.prFirstTimingFrame, ...
+                    delivered, drawStart, compositeStart, mainWait, mainReturned, ...
+                    previewWait, flipEnd, tm(13)],frameID,obj.prPendingMetalID>0);
+            end
+
             % Keep the original table layout for existing experiments.
             % A pause between animations is not a dropped frame.
             if obj.prAnimating
@@ -1352,6 +1735,7 @@ classdef tePresenter < handle
                     previewEnd, previewMissed, previewBeampos, firstInBlock,...
                     mainWait, previewSyncLevel, bufferedStimuli, lightPatchWhite];
                 obj.prTimingBuffer(obj.prTimingIdx, :) = tm;
+                if obj.prPendingMetalID>0, obj.prPendingTimingRow = obj.prTimingIdx; end
                 obj.prTimingIdx = obj.prTimingIdx + 1;
                 curSize = size(obj.prTimingBuffer, 1);
                 if obj.prTimingIdx > curSize
@@ -1365,7 +1749,7 @@ classdef tePresenter < handle
 
         end
 
-        function Draw(obj)
+        function Draw(obj, showTiming)
             
         % stimulus drawing
             
@@ -1439,7 +1823,7 @@ classdef tePresenter < handle
             end
             obj.prPTBBufferIdx = 1;            
             
-            if obj.DrawTimingOnPreview
+            if obj.DrawTimingOnPreview && (nargin == 1 || showTiming)
                 obj.DrawTiming
             end
             
@@ -1559,12 +1943,7 @@ classdef tePresenter < handle
             % looking time. This final text pass is slow, so may need to be
             % removed in case of timing difficulties. 
             
-            % skip if: 
-            %   1) DrawAOIsOnPreview flag is false
-            %   2) There is no gaze data
-            %   3) No AOIs are defined
-            if ~obj.DrawAOIsOnPreview || ~obj.EyeTracker.HasGaze ||...
-                    obj.EyeTracker.AOIs.Count == 0
+            if ~obj.hasAOIOverlay()
                 return
             end
             
@@ -3009,6 +3388,7 @@ classdef tePresenter < handle
             if obj.prSessionStarted
                 error('Cannot close window whilst session is active.')
             end
+            obj.StopTiming()
             obj.releaseWindows
         end
 
@@ -3648,7 +4028,7 @@ classdef tePresenter < handle
             
         end 
         
-        function LightPatchOn(obj)
+        function LightPatchOn(obj, flips)
         % first check that the light patch is enabled. If not, throw a
         % warning and exit. Otherwise, check whether the light patch is
         % already on. If it is, then reset it's auto off timer to the
@@ -3661,6 +4041,15 @@ classdef tePresenter < handle
                 return
             end
             
+            % An explicit pulse counts participant flips, including the next.
+            % The no-argument form retains the historical time-based timeout.
+            if nargin == 2
+                validateattributes(flips, {'double'}, {'scalar','integer','positive','finite'})
+                obj.prPatchFlips = flips;
+            else
+                obj.prPatchFlips = nan;
+            end
+
             % check status
             if obj.LightPatchStatus
                 % already on, reset timer
@@ -5662,6 +6051,7 @@ classdef tePresenter < handle
                 obj.DrawMapToCommandWindow(list.prMapList, i)      
                 
                 % set current trial GUID
+                obj.CancelFrameEvents()
                 obj.prCurrentTrialGUID = GetGUID;
                 
             % here we begin executing an list item. This may be a trial (or
@@ -5676,6 +6066,10 @@ classdef tePresenter < handle
             % cleanup after the loop closes the last task in this range.
                 curTask = comp{i}.Task;
                 thisTask = obj.Tasks(curTask);
+                if (isTrial || isECK) && obj.prSessionStarted
+                    teRecordTaskSource(obj.Tracker, thisTask, curTask, ...
+                        comp{i}.Target, obj.prCurrentTrialGUID)
+                end
                 taskIsChanging = ~isempty(curTask) && ...
                     ~isequal(obj.prCurrentTask, curTask);
 
@@ -5886,7 +6280,10 @@ classdef tePresenter < handle
                         end                        
                         
                 end
+                obj.confirmMetalFrame()
                 offset = teGetSecs;
+                obj.CancelFrameEvents()
+                if ~isempty(obj.prFrames), obj.clearFrames(), end
                 
                 % stop animating
                 if isTrial || isECK 
@@ -6033,6 +6430,7 @@ classdef tePresenter < handle
             % clean up
             
             % clear trial GUID
+            obj.CancelFrameEvents()
             obj.prCurrentTrialGUID = [];
             
             % clear current task
@@ -6196,6 +6594,7 @@ classdef tePresenter < handle
         % A failed feval leaves vars pointing to the original trial input.
         % The task may have replaced CurrentVariables during its cleanup.
 
+            obj.CancelFrameEvents()
             if isa(vars, 'hstruct'), vars = struct(vars); end
             target = 'unknown_trial';
             if isstruct(vars) && ~isempty(vars)
@@ -6233,6 +6632,9 @@ classdef tePresenter < handle
 
             % Never continue after an unconfirmed EEG marker. Save the
             % partial rows here because normal trial completion will not run.
+            if startsWith(ERR.identifier, {'teMetal:','teSequence:','tePresenter:Unconfirmed'})
+                rethrow(ERR)
+            end
             eegFailure = startsWith(ERR.identifier, 'RobTTL:') || ...
                 ismember(ERR.identifier, {'tePresenter:EEGRelayFailure', ...
                 'tePresenter:HeartbeatRelay', 'tePresenter:HeartbeatCodeCollision'});
@@ -6254,6 +6656,14 @@ classdef tePresenter < handle
 
         % event marking
         function when = SendEvent(obj, event, when, type)
+        % Buffer exactly once. There is no presentation timestamp yet.
+            if nargin>=3 && (ischar(when) || isstring(when)) && strcmp(when,'on_next_refresh')
+                if nargin<4, type = []; end
+                assert(~obj.prPlaying,'Attach events before starting playback.')
+                obj.prFrameEvents{end+1} = teFrameEvent(event,type,false);
+                when = NaN;
+                return
+            end
         % process event sending. The actual sending happens in event
         % relays, so this method gets everything into shape and then passes
         % the event data to one or multple event relays. 
@@ -6309,11 +6719,14 @@ classdef tePresenter < handle
                 obj.checkEEGCode(event)
             end
 
+            obj.waitForMarkerFrame(when)
         % if a relay type has not been specified then send to all
         % relays. If it has been passed, then check that the
         % appropriate relay exists and send it to that
             
-            if isempty(type) 
+            timing = obj.PresentationClock;
+            if ~isempty(timing), dispatchStart = GetSecs; end
+            if isempty(type)
                 % no relay specified - send to all
                 
                 % check that at least one event relay haw been registered
@@ -6348,11 +6761,22 @@ classdef tePresenter < handle
                 
             end 
             
+            if ~isempty(timing)
+                timing.Dispatch(obj.prCurrentTask, obj.prCurrentTrialGUID, ...
+                    event, type, when, dispatchStart, GetSecs)
+            end
             obj.LogEvent(event, when);
             
         end
         
         function when = SendRegisteredEvent(obj, key, when)
+        % Buffer exactly once. There is no presentation timestamp yet.
+            if nargin>=3 && (ischar(when) || isstring(when)) && strcmp(when,'on_next_refresh')
+                assert(~obj.prPlaying,'Attach events before starting playback.')
+                obj.prFrameEvents{end+1} = teFrameEvent(key,[],true);
+                when = NaN;
+                return
+            end
         % send an event that has previously been registered with the
         % presenter in the 'Events' property. This allows one event to have
         % data for different types of receiving hardware/software. For
@@ -6380,6 +6804,7 @@ classdef tePresenter < handle
                 error('When (timestamp) argument must be a positive numeric scalar.')
             end
             
+            obj.waitForMarkerFrame(when)
             % determine event type
             if ischar(key)
                 % look up event in collection
@@ -6432,7 +6857,13 @@ classdef tePresenter < handle
                     eventToSend = event.(types{match});
                 end
                 % send event
+                timing = obj.PresentationClock;
+                if ~isempty(timing), dispatchStart = GetSecs; end
                 relay.SendEvent(eventToSend, when, task);
+                if ~isempty(timing)
+                    timing.Dispatch(obj.prCurrentTask, obj.prCurrentTrialGUID, ...
+                        eventToSend, relay_name, when, dispatchStart, GetSecs)
+                end
                 obj.LogEvent(eventToSend, when);
             end
             
@@ -6525,7 +6956,8 @@ classdef tePresenter < handle
             obj.KeyFlush
             obj.KeyUpdate
             
-            % save tracker
+            % Include the software identity even if the session ends early.
+            obj.Tracker.Software = teSessionSoftware(obj);
             obj.Tracker.Save
             
             % start diary
@@ -6607,6 +7039,7 @@ classdef tePresenter < handle
         end
         
         function EndSession(obj)
+            obj.CancelFrameEvents()
         % tidy up after a session. Largely this does the opposite of what
         % StartSession does
         
@@ -6678,9 +7111,11 @@ classdef tePresenter < handle
                 obj.Tracker.Log = obj.Log;
             end
             obj.Tracker.Save
+            obj.StopTiming()
         end
         
         function FlushBuffer(obj)
+            obj.confirmMetalFrame()
            
             % update eye tracker buffers
             if obj.EyeTracker.Valid
@@ -7260,6 +7695,7 @@ classdef tePresenter < handle
             % fields are raw PTB seconds, both beam positions are scanlines.
             % Fields ending in Secs are absolute GetSecs timestamps.
             % PreviewSyncLevel is PTB dontsync (0, 1 or 2), NaN if skipped.
+            obj.confirmMetalFrame()
             if obj.prTimingIdx == 1
                 val = [];
             else
@@ -8410,6 +8846,7 @@ classdef tePresenter < handle
         end
         
         function ClearTiming(obj)
+            obj.confirmMetalFrame()
             obj.prTimingIdx = 1;
         end
         
@@ -8725,6 +9162,12 @@ classdef tePresenter < handle
             end
         end
         
+        function visible = hasAOIOverlay(obj)
+        % An empty collection ends the overlay even if gaze is still valid.
+            visible = obj.DrawAOIsOnPreview && obj.EyeTracker.Valid && ...
+                obj.EyeTracker.HasGaze && obj.EyeTracker.AOIs.Count > 0;
+        end
+
         function doComposite(obj, ptr_dest, drawField, schematicFocus)
             
             % schematicField is the field in the layers collection that is
@@ -8750,10 +9193,17 @@ classdef tePresenter < handle
             end
             if isempty(layers), return, end
             
+            % The texture survives task changes. Omit it immediately after
+            % AOIs are cleared, including on frames that skip DrawAOIs.
+            names = obj.prLayers.Names;
+            aoi = strcmp(names,'et_aois');
+            if any(idx_draw(aoi)) && ~obj.hasAOIOverlay()
+                idx_draw(aoi) = false;
+            end
+
             layers = layers(idx_draw, :);
             pos = layers(:, 7);
             sChoice = layers(:, 8);
-            names = obj.prLayers.Names;
             names = names(idx_draw);
             layers = [cell2mat(layers(:, 1:3)), cell2mat(layers(:, 4:5)), cell2mat(layers(:, 6))];
 
@@ -8975,6 +9425,13 @@ classdef tePresenter < handle
         % Only release queues we created. PTB preferences outlive the windows.
 
             restorePrefs = onCleanup(@() obj.restorePreferences());
+            if ~isempty(obj.PresentationClock)
+                try
+                    obj.StopTiming()
+                catch err
+                    warning('tePresenter:TimingSave','%s',err.message)
+                end
+            end
             obj.resumeKeyboardInput
             for dev = obj.prKeyboardQueues
                 try
@@ -9002,11 +9459,172 @@ classdef tePresenter < handle
             end
         end
 
+        function [routes, codes] = prepareFrameEvents(obj, items)
+        % Resolve registered payloads before committing the participant frame.
+            capacity = numel(items)*obj.EventRelays.Count;
+            routes = cell(1,capacity);
+            codes = zeros(capacity,1);
+            n = 0;
+            hardwareCount = 0;
+            for i = 1:numel(items)
+                item = items{i};
+                task = obj.prCurrentTask;
+                if item.registered
+                    registration = obj.Events(item.event);
+                    assert(~isempty(registration),'Unknown registered event "%s".',item.event)
+                    task = [];
+                    if isfield(registration,'task'), task = registration.task; end
+                end
+                matched = false;
+                for j = 1:obj.EventRelays.Count
+                    name = obj.EventRelays.Keys{j};
+                    if ~isempty(item.type) && ~strcmpi(item.type,name), continue, end
+                    matched = true;
+                    value = item.event;
+                    if item.registered && isfield(registration,name)
+                        value = registration.(name);
+                    end
+                    if strcmpi(name,'eeg') && ~isempty(obj.prEEGHeartbeat)
+                        obj.checkEEGCode(value)
+                    end
+                    relay = obj.EventRelays.Items{j};
+                    hardware = isa(relay,'teEventRelay_MetalSerial');
+                    if hardware
+                        assert(obj.MetalActive && strcmpi(name,'eeg'), ...
+                            'The native serial relay requires Metal and the eeg key.')
+                        if ~isnumeric(value), continue, end
+                        validateattributes(value,{'numeric'},{'scalar','real','integer','>=',1,'<=',255})
+                        hardwareCount = hardwareCount+1;
+                        codes(hardwareCount) = double(value);
+                    end
+                    route = struct;
+                    route.relay = relay;
+                    route.name = name;
+                    route.value = value;
+                    route.task = task;
+                    route.hardware = hardware;
+                    n = n+1;
+                    routes{n} = route;
+                end
+                assert(matched,'No matching event relay for a buffered marker.')
+            end
+            routes = routes(1:n);
+            codes = codes(1:hardwareCount);
+        end
+
+        function dispatchFrameEvents(obj, routes, when, slot)
+        % A native write is recorded exactly once. MATLAB must never re-send it.
+            assert(isfinite(when) && when>0,'No valid time for a buffered marker.')
+            index = 0;
+            for j = 1:numel(routes)
+                r = routes{j};
+                try
+                    if r.hardware
+                        if index == 0, receipt = teMetal('receipt',slot); end
+                        index = index + 1;
+                        assert(receipt(1,index)==r.value && receipt(3,index)>0, ...
+                            'Missing or mismatched serial write.')
+                        before = receipt(2,index);
+                        after = receipt(3,index);
+                        r.relay.RecordWrite(after)
+                    else
+                        before = GetSecs;
+                        r.relay.SendEvent(r.value,when,r.task);
+                        after = GetSecs;
+                    end
+                catch err
+                    failed = MException('tePresenter:EEGRelayFailure', ...
+                        'Buffered marker failed on relay %s.',r.name);
+                    throw(addCause(failed,err))
+                end
+                if ~isempty(obj.PresentationClock)
+                    obj.PresentationClock.Dispatch(obj.prCurrentTask,obj.prCurrentTrialGUID, ...
+                        r.value,r.name,when,before,after)
+                end
+                obj.LogEvent(r.value,when)
+            end
+        end
+
+        function resetCapturePatch(obj)
+            obj.prLightPatchStatus = false;
+        end
+
+        function clearFrames(obj)
+        % Captures belong to one playback and one window.
+            frames = obj.prFrames;
+            obj.prFrames = {};
+            for i = 1:numel(frames)
+                Screen('Close',frames{i}.preview)
+            end
+        end
+
+        function finishSequence(obj)
+        % Stop outstanding native work on abort, including queued triggers.
+            if obj.prPlaying
+                teMetal('close')
+                obj.prPlaying = false;
+            end
+            obj.prLightPatchStatus = false;
+            obj.clearFrames()
+        end
+
+        function waitForMarkerFrame(obj, when)
+        % Legacy tasks may pass the last returned onset straight to a
+        % hardware relay. Do not emit its pulse before the frame appears.
+        % Preserve the supplied event time and log the actual dispatch.
+            if obj.prPendingMetalID>0 && when==obj.prPendingReturn && ...
+                    any(cellfun(@(r) ~isa(r,'teEventRelay_Log'),obj.EventRelays.Items))
+                obj.confirmMetalFrame()
+            end
+        end
+
+        function confirmMetalFrame(obj)
+        % A pending return belongs to exactly one previous timing row.
+            frameID = obj.prPendingMetalID;
+            if frameID == 0, return, end
+            shown = teMetal('wait');
+            obj.prPendingMetalID = 0;
+            obj.prPendingReturn = nan;
+            % Keep the original animation table on confirmed frame times,
+            % including when the optional session recorder is disabled.
+            k = obj.prPendingTimingRow;
+            if k>0
+                correctionMs = 1000*(shown-obj.prTimingBuffer(k,29));
+                cols = [9 10 12];
+                obj.prTimingBuffer(k,cols) = obj.prTimingBuffer(k,cols) + correctionMs;
+                obj.prTimingBuffer(k,28:29) = shown;
+                obj.prPendingTimingRow = 0;
+            end
+            if ~isempty(obj.PresentationClock)
+                obj.PresentationClock.Confirm(frameID,shown)
+            end
+        end
+
+        function captureMetalFrame(obj, image)
+        % Read the main composite before switching to the preview.
+            if image>0, obj.confirmMetalFrame(), end
+            Screen('BeginOpenGL', obj.prWindowPtr, 1)
+            restore = onCleanup(@() Screen('EndOpenGL', obj.prWindowPtr));
+            if image==0
+                teMetal('ahead')
+            else
+                teMetal('capture', image)
+            end
+        end
+
         function releaseWindows(obj)
+            obj.CancelFrameEvents()
+            obj.clearFrames()
         % A window owns its textures. Keep the stimulus data for a possible
         % reopen, but never pass a stale or empty pointer to Screen('Close').
 
             restoreWindow = onCleanup(@() obj.restoreWindowSettings());
+            if obj.MetalActive
+                cleanup = onCleanup(@() teMetal('close'));
+                obj.confirmMetalFrame()
+                clear cleanup
+                obj.MetalActive = false;
+            end
             windows = Screen('Windows');
             handles = [obj.ptr, obj.CurrentDrawing, obj.prCaptureTexturePtr];
             if ~isempty(obj.prLayers)

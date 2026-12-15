@@ -4,7 +4,9 @@
 
 **14 December 2026 · Static audit of the shared `stim/_master/tasks` tree.**
 This audit predates `dev-v1`. The original review used the `timing-mac` copy.
-No task migration has been validated by the native single-panel test.
+The [replay procedure](presentation-clock.md#repeating-the-internal-tests)
+covers selected variants on the native single panel. It does not establish
+migration equivalence for a different study list or optical timing.
 Source paths below are relative to the audited task tree. Compare SHA-256 hashes
 in the inventory before relying on line numbers. Task code remains external.
 
@@ -15,10 +17,107 @@ Of the 48 folders, 29 contained a direct `RefreshDisplay` reference,
 `WindowPtr`. These groups overlap. A folder without a direct refresh can
 still inherit a pacing change from a shared helper.
 
+## Who uses the returned display time?
+
+**15 December 2026.** All 211 MATLAB source hashes in the current master
+task tree matched the inventory. I traced the targets in
+[master_timing_plan](../tests/master_timing_plan.m) through their helpers,
+including both FOMO drawing functions. The [task table](evidence/refresh_usage.csv)
+includes all 48 folders. Four are excluded, restingstate has no MATLAB
+source and oddball provides a chooser only. The 42 remaining entries include
+tasks that failed during the battery. Counts describe source behaviour,
+not successful execution or a specific site's study list.
+
+| Use in the main trial path | Entries | Which times matter |
+| --- | ---: | --- |
+| Stop decisions based on successive flips | 2 | ms uses elapsed time and saves ball positions. resting_pond adds clean intervals while the operator's flag is on. |
+| First frame and blanking flip | 21 | Seven image and 14 movie entries, including the helpers themselves. Preserve onset, offset, duration and markers. vissearch_ox also selects gaze samples from image onset. |
+| Phase boundaries | 2 | faceerp and fasterp use the first frame of each phase to time it. Preserve the last drawn frame as the phase offset. |
+| Trial boundaries and reversals | 1 | vis_ss controls flicker by frame count and calculates achieved frequency from reversal times. |
+| Measurements or diagnostics | 4 | aud_ss and oddball_pond measure deviation from an audio schedule. consat computes frame diagnostics, including immediate debug output. fomo returns first and last times. |
+| No use of the returned number in the main loop | 12 | Eleven ignore it and rocket assigns an unused value. Check ordering even here. |
+
+Treat a fixation as a separate phase. [teFixation](../teFixation.m) activates
+the AOI after the first confirmed frame, sets the animation clock and sends
+registered fixation markers (253 and 254). Its skipped and no-frame paths
+have separate timing conventions. The battery normally skips fixation.
+Fleetingfilms instruction and practice routines also use image_trial.
+The absence of a return value is insufficient to select asynchronous
+presentation. For example, rocket sends its target marker after refresh,
+antisaccade and ns_cont inspect AOIs, and GAP times decisions and markers
+separately from visual feedback. The GAP EEG variant supplies no explicit
+display time to its registered state markers.
+
+### What a clock substitution changes
+
+[RefreshDisplay](../tePresenter.m) returns the display time in TE units first
+and the local PTB time second. On this Mac, [teGetSecs](../teGetSecs.m)
+with an argument converts a recorded time. Without an argument it samples
+the clock now. Use the latter for decisions such as a wall-clock watchdog.
+Changing the stopping rules in ms or resting_pond requires explicit
+equivalence tests. Retain the measured samples even if control logic changes.
+
+The earlier external Metal battery MetalBattery1797342547608 used a log
+relay and simulated input. The [matched events](evidence/refresh_matches.csv)
+join EventTE to an exactly equal, unique FlipTE within each saved trial.
+Across 24 entries there were 53 exact matches, including four rows from
+review entries and two from a failed entry. For the 47 matches in entries
+marked recorded, median frame submission was 15.78 ms before the reported
+display, refresh finish was 0.74 ms after it and event dispatch began
+2.05 ms after it. These differences use SubmittedSecs, FinishedSecs and
+DispatchSecs minus VBLSecs, respectively. They illustrate possible clock
+read locations. They do not measure a rewritten loop or physical EEG timing.
+
+### Which EEG markers use display times?
+
+- faceerp uses fixation, stimulus and blank onsets. fasterp sends its
+  saved start and end times after each phase. In the checker trial,
+  CHECKER_ONSET, SHRINK_ONSET and BLANK_ONSET were dispatched 511.73,
+  321.24 and 301.69 ms after their respective display timestamps.
+- In the original master vis_ss, onset codes 101–109 and offset 110 use explicit
+  display times. FLICKER_ONSET and FLICKER_OFFSET (111 and 112) omit the
+  time argument. In [the 15 Hz trial](evidence/refresh_flicker.csv) all 50
+  markers matched the order of transitions between one and zero buffered
+  stimuli. Their stamps followed the corresponding flip by a median 0.88 ms
+  and a maximum 2.89 ms. This is distinct from the log-only
+  [queued implementation](../teMetalFlicker.m), which explicitly
+  passes confirmed times for each transition.
+- resting_pond uses confirmed condition boundaries and call time for
+  changes in clean status. Registered video events in between, ns_50faces,
+  resting_sensor and restingvideos2 also carry frame times. Whether an
+  image or video label has an EEG code depends on event registration.
+- The original reading_trial assigns vars.events.onset twice (lines 6–7).
+  READING_EN_OFFSET (91) therefore marked the first frame in the log.
+  The last event was the generic VIDEO_OFFSET_reading_en.mp4. Check deployed
+  targets before correcting or interpreting data. The stream wrapper sets
+  separate keys and reading_ver names video_trial directly.
+- aud_ss, audgate2_trial, oddball_pond and ph2_mmn_block use audio start
+  times for their train or sound markers. Preserve that independent clock.
+
+[SendRegisteredEvent](../tePresenter.m) defaults to the current time when
+no timestamp is supplied. It selects the payload separately for each relay.
+The [log](../event_relays/teEventRelay_Log.m) retains the supplied time.
+[Enobio](../event_relays/teEventRelay_Enobio.m) and
+[NetStation](../event_relays/teEventRelay_Netstation.m) pass converted
+timestamps for accepted events. Serial relays such as
+[Nijmegen](../event_relays/teEventRelay_BrainVisionNijmegen.m) and
+[RobBinary57600](../event_relays/teEventRelay_RobBinary57600.m) write a
+code when invoked. A stored time cannot move a physical pulse into the past.
+Verify the actual study relay, code range and pulse timing separately.
+
+Use `RefreshDisplay('confirmed')` at boundaries where a decision needs
+an observed onset. Ordinary Metal calls now allow one pending frame.
+Read the [compatibility results](async-metal.md) before exporting data. Compare
+displayed frame IDs, event payloads and times, trigger dispatch, AOI
+decisions, saved outputs and trial endings before changing a caller.
+
 ## Timing decisions for v1
 
 Keep MATLAB, Psychtoolbox (PTB) and the existing task API for the first migration.
-Isolate presentation inside the presenter and defer a separate Metal renderer.
+Isolate presentation inside the presenter. The [15 December Metal experiment](presentation-clock.md#metal-inside-task-engine)
+tested the synchronous API and a private RCT1 loop replacement separately.
+Two of the battery tasks changed event count, so matching row counts alone
+cannot qualify a backend.
 [Mario Kleiner's direct comparison](https://psychtoolbox.discourse.group/t/experimental-direct-opengl-to-metal-presentation-backend-for-psychtoolbox-on-apple-silicon/5811/11)
 found that the newer PTB and direct Metal implementations reached essentially the
 same presentation operations. He reproduced failures in standalone Metal apps.
@@ -43,7 +142,7 @@ camera and software agreed on and where they differed.
 
 ## Preserve the public behaviour
 
-1. Keep the existing RefreshDisplay call and both outputs. The first is `teGetSecs(vbl)` in seconds and the second is the PTB VBL timestamp in local seconds. A predicted target and StimulusOnsetTime each need their own field. Do not reinterpret existing timestamps. Preserve FPS, TargetFPS, TargetFrameTime, FlipInterval, noKeyUpdate and gofast behaviour. Record the calibrated interval separately.
+1. Keep the existing RefreshDisplay call and both outputs. PTB returns `teGetSecs(vbl)` and local VBL seconds. Metal uses the same two clock domains and may return a future estimate. The timing file separates the task-facing return from confirmed presentation. Preserve FPS, TargetFPS, TargetFrameTime, FlipInterval, noKeyUpdate and gofast behaviour. Record the calibrated interval separately.
 2. Keep WindowPtr pointing at the task drawing surface. Include direct PTB primitives, DrawStim textures, backgrounds, patch, alpha, overlays and blank frames in visual comparisons. Do not perform an extra housekeeping flip or call task logic twice to recover from lateness.
 3. Keep explicit SendEvent and SendRegisteredEvent times, event payloads, dispatch order, relay destinations and return values. An event may refer to a past frame, an audio onset, an operator key or a gaze decision. Record dispatch separately. Associate a frame only where the source establishes that link.
 4. Save diagnostics separately from existing task records. Use session, block, trial GUID where available, presentation sequence and clock domain. Allow multiple output records per trial and events outside trials. Preserve old event counts and field names, including `acutal_fs_sd`. Record both intended and estimated actual times and include the reason when a physical estimate is unavailable.

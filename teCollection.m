@@ -150,9 +150,12 @@ classdef teCollection < dynamicprops
                 return
             elseif ischar(stim)
                 idx = find(obj.lookupLogicalIndex(stim));
-%                 key = stim;
-%                 idx = find(strcmp(obj.prKeys, key)); 
-                return
+            elseif isa(stim, 'teStim') && isscalar(stim)
+                % Playback belongs to this handle, even if other stimuli
+                % use the same file. Avoid isequal on every loaded item.
+                matches = cellfun(@(item) isa(item, 'teStim') && ...
+                    isscalar(item) && item == stim, obj.prItems);
+                idx = find(matches);
             elseif isobject(stim) 
                 idx = find(cellfun(@(x) isequal(x, stim), obj.prItems));
             elseif isnumeric(stim)

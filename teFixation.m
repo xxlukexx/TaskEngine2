@@ -79,7 +79,13 @@ function vars = teFixation(pres, varargin)
 %             pres.DrawStim(stim_bg)
         end
         pres.DrawStim(fix_img, rect)
-        flipTime = pres.RefreshDisplay;
+        % The first onset activates the AOI and starts the keyframe
+        % clock. Neither should run before the participant sees the image.
+        if firstFrame
+            flipTime = pres.RefreshDisplay('confirmed');
+        else
+            flipTime = pres.RefreshDisplay;
+        end
         
         % update time if first frame
         if firstFrame

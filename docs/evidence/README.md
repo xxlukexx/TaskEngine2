@@ -1,5 +1,31 @@
 # Evidence register
 
+## 15 December 2026 one frame ahead
+
+See the [methods and comparison](../async-metal.md) for the paired
+[master](async-master.csv), [GEN2020](async-gen.csv) and
+[RCT1](async-rct.csv) rehearsals. Early and Late count task returns
+that differ from drawable confirmation by more than 5 ms. Queued counts
+are separate. [GAP](async-gap.csv) includes both recorded and confirmed
+SRT. [FaceERP](async-faceerp.csv) separates first-to-last stimulus draws
+from first stimulus to blank. [VSSR](async-vssr.csv) uses confirmations.
+
+The [FaceERP follow-up](../faceerp.md) compares the same 216 trials with
+[queued playback](faceerp-timing.csv). The original is the FaceERP subset
+of RCT1797363903048. The candidate is QueueSix1797366042028 under
+FaceTiming1797365690294. The final light-patch log check is
+FinalFace1797366488810. NextIconMs and NextImageMs are missing at each
+block end. Negative errors and dispatch delays mean early.
+
+## 15 December 2026 v1 alpha
+
+[Master tasks](alpha-master.csv) records the original comparison flags
+for each fixture. Interpret SameEvents and SameFields only when Checked
+is true. SameFields compares names and MATLAB classes. Read the
+[rehearsal notes](../v1-alpha.md) before interpreting a difference.
+[RCT1](alpha-rct-vssr.csv) lists the 54 queued trials from reported Metal
+times. The earlier optical results are separate measurements.
+
 [Development handover](../index.md) · [Timing design](../timing-architecture.md) · [Task compatibility](../task-compatibility.md)
 
 All entries below are from 14 December 2026. The tracked CSV files contain

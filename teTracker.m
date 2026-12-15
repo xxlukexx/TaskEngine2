@@ -10,6 +10,7 @@ classdef teTracker < dynamicprops
         SessionStartTime = nan
         SessionEndTime = nan    
         Log
+        Software = []      % Engine, binaries and task source hashes for this session
     end
     
     properties (Dependent, SetAccess = ?teJoin)
@@ -394,6 +395,7 @@ classdef teTracker < dynamicprops
             obj.RandSeed =selTracker.RandSeed;
             obj.prGUID =selTracker.GUID;
             obj.Log =selTracker.Log;
+            obj.Software = selTracker.Software;
             obj.Lists =selTracker.Lists;
             obj.RegisteredEvents =selTracker.RegisteredEvents;
             
