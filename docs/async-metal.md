@@ -1,7 +1,7 @@
 # One frame ahead on the external Metal display
 
-15 December 2026 Â· dev-v1 Â· M1 Pro Â· native MATLAB R2026a Â· PTB drawing Â·
-3440 Ã— 1440 at 100 Hz Â· 30 Hz laptop preview
+15 December 2026 · dev-v1 · M1 Pro · native MATLAB R2026a · PTB drawing ·
+3440 × 1440 at 100 Hz · 30 Hz laptop preview
 
 [How to choose the mode and read the timestamps](v1-alpha.md#one-frame-ahead-on-metal)
 
@@ -71,7 +71,7 @@ the timing of a hardware pulse.
 
 ## GEN2020 ET
 
-[Seven tasks](evidence/async-gen.csv) Â· [Paired GAP trials](evidence/async-gap.csv)
+[Seven tasks](evidence/async-gen.csv) · [Paired GAP trials](evidence/async-gap.csv)
 
 The two full runs used the same seven task entry files, the same list
 and 120 Hz simulated gaze. All 90 rows retained their fields and classes.
@@ -109,7 +109,7 @@ target call and keep the remainder of the animation asynchronous.
 
 ## RCT1 rehearsal
 
-[Per-task timing](evidence/async-rct.csv) Â· [FaceERP](evidence/async-faceerp.csv) Â· [VSSR](evidence/async-vssr.csv)
+[Per-task timing](evidence/async-rct.csv) · [FaceERP](evidence/async-faceerp.csv) · [VSSR](evidence/async-vssr.csv)
 
 All 23 blocks completed. The 281 trial rows matched on fields and MATLAB
 classes. All 6,411 event payloads matched on order and ownership. This

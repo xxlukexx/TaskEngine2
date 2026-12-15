@@ -161,9 +161,9 @@ compositing, main and preview call durations, gaze samples and relay costs.
 ## OBS on the internal panel
 
 On 15 December 2026 the development Mac ran on AC power with the internal
-3600 Ã— 2338 display at a nominal 120 Hz. The native PTB build used GStreamer
+3600 × 2338 display at a nominal 120 Hz. The native PTB build used GStreamer
 1.28.10. Each condition ran once, in the order below. OBS 32.0.4 used
-macOS display capture with preview enabled, a 1920 Ã— 1080 canvas, 720p30
+macOS display capture with preview enabled, a 1920 × 1080 canvas, 720p30
 output and a 6 Mbps recording target. The tests used no microphone. The
 previous OBS profile and scene collection were restored afterwards.
 
